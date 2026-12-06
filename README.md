@@ -45,13 +45,24 @@ Then run `/statusline enable` in an active `agy` session, or start a new session
    }
    ```
 
-## Uninstall / 삭제
+## Uninstall / 삭제 및 원복
+
+**1-line uninstall / 1줄 완전 삭제:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --uninstall
 ```
 
-Or run `/statusline delete` inside `agy` and remove `~/.gemini/antigravity-cli/statusline.py`.
+**Temporarily disable / 잠시 끄기 (설정 유지):**
+- Run `/statusline disable` inside `agy` (re-enable anytime with `/statusline enable`).
+- `agy` 안에서 `/statusline disable` 입력 (다시 켤 때는 `/statusline enable`).
+
+**Manual uninstall / 수동 삭제:**
+1. Run `/statusline delete` inside `agy` (removes `statusLine` from `~/.gemini/antigravity-cli/settings.json`).
+2. Delete the script:
+   ```bash
+   rm -f ~/.gemini/antigravity-cli/statusline.py
+   ```
 
 ## License
 
