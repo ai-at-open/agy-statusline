@@ -2,7 +2,24 @@
 
 A clean, zero-dependency custom status line for **Google Antigravity CLI (`agy`)** showing live **Context Window** usage and **Quota** status right below the prompt.
 
+Google Antigravity CLI (`agy`) 하단에 **실시간 컨텍스트 사용률**과 **남은 쿼터(5h / Weekly)**를 깔끔하게 표시해 주는 커스텀 상태바입니다.
+
 ![agy-statusline preview](./assets/preview.png)
+
+## Quick Install / 1줄 설치 (macOS · Linux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash
+```
+
+Or simply paste this into your `agy` chat / 또는 `agy` 채팅창에 그대로 붙여넣기:
+
+```text
+https://github.com/ai-at-open/agy-statusline 설치해줘
+```
+
+Then run `/statusline enable` in an active `agy` session, or start a new session.  
+설치 후 실행 중인 `agy`에서 `/statusline enable`을 입력하거나 새 세션을 열면 바로 적용됩니다.
 
 ## Features
 
@@ -11,14 +28,6 @@ A clean, zero-dependency custom status line for **Google Antigravity CLI (`agy`)
 - **Agent telemetry**: Displays agent state icon, active model, cycle mode (`auto` / `plan` / `accept-edits`), sandbox badge, running subagents/tasks, queued inputs, Vim mode, and estimated session cost.
 - **Responsive layout**: Adapts bar width and labels for narrow terminals (`< 70` / `< 80` cols).
 - **Zero dependencies**: Pure Python 3 standard library (`Python 3.7+`), executes in ~25 ms.
-
-## Quick Install
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash
-```
-
-Then run `/statusline enable` inside an active `agy` session or open a new session.
 
 ## Manual Install
 
@@ -36,7 +45,7 @@ Then run `/statusline enable` inside an active `agy` session or open a new sessi
    }
    ```
 
-## Uninstall
+## Uninstall / 삭제
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --uninstall
