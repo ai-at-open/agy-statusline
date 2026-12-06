@@ -2,11 +2,7 @@
 
 A clean, zero-dependency custom status line for **Google Antigravity CLI (`agy`)** showing live **Context Window** usage and **Quota** status right below the prompt.
 
-```text
-● Gemini 4 Neon (Medium)  ·  auto  ·  sandbox
-├ Context  ━━━━━━━━━━━━━─────────  60%  312K / 524K  (Free 212K)
-╰ Quota    Weekly 20% ◔ (3d 17h)  ·  5h 100% ● (5h)
-```
+![agy-statusline preview](./assets/preview.png)
 
 ## Features
 
