@@ -15,6 +15,7 @@ $ErrorActionPreference = "Stop"
 $AgyDir = Join-Path $env:USERPROFILE ".gemini\antigravity-cli"
 $TargetScript = Join-Path $AgyDir "statusline.py"
 $SettingsFile = Join-Path $AgyDir "settings.json"
+$ReleaseUrl = "https://github.com/ai-at-open/agy-statusline/releases/latest/download/statusline.py"
 $RawUrl = "https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/statusline.py"
 
 function Find-Python {
@@ -67,7 +68,11 @@ $LocalScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot "statusline.py" } el
 if ($LocalScript -and (Test-Path $LocalScript)) {
     Copy-Item -Force $LocalScript $TargetScript
 } else {
-    Invoke-WebRequest -UseBasicParsing -Uri $RawUrl -OutFile $TargetScript
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $ReleaseUrl -OutFile $TargetScript
+    } catch {
+        Invoke-WebRequest -UseBasicParsing -Uri $RawUrl -OutFile $TargetScript
+    }
 }
 
 $CmdParts = @($Py.Exe)

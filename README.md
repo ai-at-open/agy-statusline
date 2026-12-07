@@ -11,13 +11,13 @@ Google Antigravity CLI (`agy`) 하단에 **실시간 컨텍스트 사용률**과
 **macOS · Linux:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash
+curl -fsSL https://github.com/ai-at-open/agy-statusline/releases/latest/download/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.ps1 | iex
+irm https://github.com/ai-at-open/agy-statusline/releases/latest/download/install.ps1 | iex
 ```
 
 Or simply paste this into your `agy` chat / 또는 `agy` 채팅창에 그대로 붙여넣기:
@@ -68,10 +68,10 @@ Ultra-minimal single line.
 
 ```bash
 # Example: rounded box card + Catppuccin palette
-curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style box --theme catppuccin
+curl -fsSL https://github.com/ai-at-open/agy-statusline/releases/latest/download/install.sh | bash -s -- --style box --theme catppuccin
 
 # Example: retro block gauge + Nord palette
-curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style retro --theme nord
+curl -fsSL https://github.com/ai-at-open/agy-statusline/releases/latest/download/install.sh | bash -s -- --style retro --theme nord
 ```
 
 Or edit `statusLine.command` in `~/.gemini/antigravity-cli/settings.json`:
@@ -93,13 +93,13 @@ Customize what appears without bloating your prompt:
 
 ```bash
 # Custom context warning threshold (default: 200k; use '0' or 'off' to disable)
-curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --warn-tokens 150k
+curl -fsSL https://github.com/ai-at-open/agy-statusline/releases/latest/download/install.sh | bash -s -- --warn-tokens 150k
 
 # Toggle widgets (default: git,cache,warn,artifacts,cost,quota | opt-in: title)
-curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --show title --hide cost
+curl -fsSL https://github.com/ai-at-open/agy-statusline/releases/latest/download/install.sh | bash -s -- --show title --hide cost
 
 # Add extra settings.json padding or stack below the built-in status line
-curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style box --padding 1 --stack
+curl -fsSL https://github.com/ai-at-open/agy-statusline/releases/latest/download/install.sh | bash -s -- --style box --padding 1 --stack
 ```
 
 ## Local Preview & Testing / 로컬 테스트

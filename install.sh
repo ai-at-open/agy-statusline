@@ -4,6 +4,7 @@ set -euo pipefail
 AGY_DIR="${HOME}/.gemini/antigravity-cli"
 TARGET_SCRIPT="${AGY_DIR}/statusline.py"
 SETTINGS_FILE="${AGY_DIR}/settings.json"
+RELEASE_URL="https://github.com/ai-at-open/agy-statusline/releases/latest/download/statusline.py"
 RAW_URL="https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/statusline.py"
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -125,10 +126,10 @@ if [[ -n "${SCRIPT_SOURCE}" && -f "${SCRIPT_SOURCE}" ]]; then
   if [[ -f "${SCRIPT_DIR}/statusline.py" ]]; then
     cp "${SCRIPT_DIR}/statusline.py" "${TARGET_SCRIPT}"
   else
-    curl -fsSL "${RAW_URL}" -o "${TARGET_SCRIPT}"
+    curl -fsSL "${RELEASE_URL}" -o "${TARGET_SCRIPT}" || curl -fsSL "${RAW_URL}" -o "${TARGET_SCRIPT}"
   fi
 else
-  curl -fsSL "${RAW_URL}" -o "${TARGET_SCRIPT}"
+  curl -fsSL "${RELEASE_URL}" -o "${TARGET_SCRIPT}" || curl -fsSL "${RAW_URL}" -o "${TARGET_SCRIPT}"
 fi
 
 chmod +x "${TARGET_SCRIPT}"
