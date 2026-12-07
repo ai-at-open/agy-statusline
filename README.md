@@ -2,7 +2,7 @@
 
 A clean, zero-dependency custom status line for **Google Antigravity CLI (`agy`)** showing live **Context Window** usage and **Quota** status right below the prompt.
 
-Google Antigravity CLI (`agy`) 하단에 **실시간 컨텍스트 사용률**과 **남은 쿼터(5h / Weekly)**를 깔끔하게 표시해 주는 커스텀 상태바입니다.
+Google Antigravity CLI (`agy`) 하단에 **실시간 컨텍스트 사용률**과 **남은 쿼터** (5h / Weekly)를 깔끔하게 표시해 주는 커스텀 상태바입니다.
 
 ![agy-statusline preview](./assets/preview.png)
 
