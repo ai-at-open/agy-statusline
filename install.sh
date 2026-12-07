@@ -14,6 +14,11 @@ fi
 UNINSTALL=0
 THEME=""
 STYLE=""
+SHOW=""
+HIDE=""
+WARN_TOKENS=""
+PADDING=""
+STACK=0
 COMPACT=0
 
 while [[ $# -gt 0 ]]; do
@@ -38,13 +43,49 @@ while [[ $# -gt 0 ]]; do
       STYLE="${1#--style=}"
       shift
       ;;
+    --show)
+      SHOW="${2:-}"
+      shift 2
+      ;;
+    --show=*)
+      SHOW="${1#--show=}"
+      shift
+      ;;
+    --hide)
+      HIDE="${2:-}"
+      shift 2
+      ;;
+    --hide=*)
+      HIDE="${1#--hide=}"
+      shift
+      ;;
+    --warn-tokens)
+      WARN_TOKENS="${2:-}"
+      shift 2
+      ;;
+    --warn-tokens=*)
+      WARN_TOKENS="${1#--warn-tokens=}"
+      shift
+      ;;
+    --padding)
+      PADDING="${2:-}"
+      shift 2
+      ;;
+    --padding=*)
+      PADDING="${1#--padding=}"
+      shift
+      ;;
+    --stack)
+      STACK=1
+      shift
+      ;;
     --compact)
       COMPACT=1
       shift
       ;;
     *)
       echo "Unknown option: $1" >&2
-      echo "Usage: install.sh [--style <name>] [--theme <name>] [--compact] [--uninstall]" >&2
+      echo "Usage: install.sh [--style <name>] [--theme <name>] [--show <list>] [--hide <list>] [--warn-tokens <size>] [--padding <n>] [--stack] [--compact] [--uninstall]" >&2
       exit 1
       ;;
   esac
@@ -102,15 +143,27 @@ if [[ -n "${THEME}" ]]; then
   CMD="${CMD} --theme ${THEME}"
   PREVIEW_ARGS+=(--theme "${THEME}")
 fi
+if [[ -n "${SHOW}" ]]; then
+  CMD="${CMD} --show ${SHOW}"
+  PREVIEW_ARGS+=(--show "${SHOW}")
+fi
+if [[ -n "${HIDE}" ]]; then
+  CMD="${CMD} --hide ${HIDE}"
+  PREVIEW_ARGS+=(--hide "${HIDE}")
+fi
+if [[ -n "${WARN_TOKENS}" ]]; then
+  CMD="${CMD} --warn-tokens ${WARN_TOKENS}"
+  PREVIEW_ARGS+=(--warn-tokens "${WARN_TOKENS}")
+fi
 if [[ "${COMPACT}" -eq 1 ]]; then
   CMD="${CMD} --compact"
   PREVIEW_ARGS+=(--compact)
 fi
 
-python3 - "${SETTINGS_FILE}" "${CMD}" <<'PY'
+python3 - "${SETTINGS_FILE}" "${CMD}" "${PADDING}" "${STACK}" <<'PY'
 import json, os, shutil, sys
 
-path, cmd = sys.argv[1], sys.argv[2]
+path, cmd, padding_raw, stack_raw = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 data = {}
 if os.path.exists(path):
     with open(path, "r", encoding="utf-8") as f:
@@ -124,10 +177,19 @@ if os.path.exists(path):
             print(f"Warning: existing settings.json was invalid JSON; backed up to {backup}")
             data = {}
 
-data["statusLine"] = {
+status_cfg = {
     "type": "command",
     "command": cmd,
 }
+if padding_raw:
+    try:
+        status_cfg["padding"] = max(0, int(padding_raw))
+    except ValueError:
+        pass
+if stack_raw == "1":
+    status_cfg["stack_with_default"] = True
+
+data["statusLine"] = status_cfg
 
 with open(path, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2)

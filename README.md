@@ -31,12 +31,12 @@ Then run `/statusline enable` in an active `agy` session, or start a new session
 
 ## Features
 
-- **Context Window bar**: Live progress bar with color thresholds (cyan `< 65%`, yellow `65–84%`, red `>= 85%`), used/total tokens, and remaining free tokens.
-- **Model-aware Quota display**: Shows remaining quota percentage, ring indicator (`● ◕ ◑ ◔ ○`), and reset countdown. Automatically filters to the active model family (hides 3P buckets while using Gemini, and vice versa).
-- **Agent telemetry**: Displays agent state icon, active model, cycle mode (`auto` / `plan` / `accept-edits`), sandbox badge, running subagents/tasks, queued inputs, Vim mode, and estimated session cost.
-- **Styles & Themes**: Mix and match **5 layout styles** (`tree`, `box`, `pill`, `retro`, `compact`) with **7 color themes** (`tokyo-night`, `catppuccin`, `dracula`, `nord`, `gruvbox`, `light`, `mono`) plus `auto` (matches `agy`'s `colorScheme`).
-- **Responsive layout**: Adapts bar width and labels for narrow terminals (`< 70` / `< 80` cols).
-- **Zero dependencies**: Pure Python 3 standard library (`Python 3.7+`), executes in ~25 ms.
+- **Context Window & Cache Telemetry**: Live progress bar with color thresholds (`< 65%` cyan, `65–84%` yellow, `>= 85%` red), used/total/free tokens, **prompt cache hit rate** (`cache 25%`), and a **customizable token warning badge** (`⚠ >200K`, configurable via `--warn-tokens 150k` or `off`).
+- **Project & Git Branch (0 ms overhead)**: Displays the active workspace name and Git branch (`agy-statusline (main)`) by reading `.git/HEAD` directly without spawning `git`.
+- **Model-aware Quota display**: Shows remaining quota percentage (or `remaining_amount` credits), ring indicator (`● ◕ ◑ ◔ ○`), and reset countdown. Automatically filters to the active model family (hides 3P buckets while using Gemini, and vice versa).
+- **Agent telemetry**: Displays agent state icon, custom `@agent` name, active model, cycle mode (`auto` / `plan` / `accept-edits`), sandbox badge, running subagents/tasks, artifact count, queued inputs, Vim mode, optional conversation title, and estimated session cost.
+- **Styles, Themes & Widgets**: Mix and match **5 layout styles** (`tree`, `box`, `pill`, `retro`, `compact`), **7 color themes** + `auto`, and widget toggles (`--show` / `--hide`).
+- **Responsive & Zero dependencies**: Adapts gracefully for narrow terminals (`< 70` / `< 80` cols), pure Python 3 standard library, executes in ~20 ms.
 
 ## Styles & Themes / 스타일 컨셉 및 테마
 
@@ -89,7 +89,22 @@ Or edit `statusLine.command` in `~/.gemini/antigravity-cli/settings.json`:
 }
 ```
 
-Environment variables are also supported: `AGY_STATUSLINE_STYLE`, `AGY_STATUSLINE_THEME`, `AGY_STATUSLINE_COMPACT=1`.
+Environment variables are also supported: `AGY_STATUSLINE_STYLE`, `AGY_STATUSLINE_THEME`, `AGY_STATUSLINE_SHOW`, `AGY_STATUSLINE_HIDE`, `AGY_STATUSLINE_WARN_TOKENS`, `AGY_STATUSLINE_COMPACT=1`.
+
+### Widgets, Warning Threshold & Official `statusLine` Options
+
+Customize what appears without bloating your prompt:
+
+```bash
+# Custom context warning threshold (default: 200k; use '0' or 'off' to disable)
+curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --warn-tokens 150k
+
+# Toggle widgets (default: git,cache,warn,artifacts,cost,quota | opt-in: title)
+curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --show title --hide cost
+
+# Add top padding (great for box/pill) or stack below the built-in status line
+curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style box --padding 1 --stack
+```
 
 ## Local Preview & Testing / 로컬 테스트
 

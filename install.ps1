@@ -1,6 +1,11 @@
 param(
     [string]$Style = "",
     [string]$Theme = "",
+    [string]$Show = "",
+    [string]$Hide = "",
+    [string]$WarnTokens = "",
+    [int]$Padding = -1,
+    [switch]$Stack,
     [switch]$Compact,
     [switch]$Uninstall
 )
@@ -70,6 +75,9 @@ if ($Py.Prefix) { $CmdParts += $Py.Prefix }
 $CmdParts += "`"$TargetScript`""
 if ($Style) { $CmdParts += "--style"; $CmdParts += $Style }
 if ($Theme) { $CmdParts += "--theme"; $CmdParts += $Theme }
+if ($Show) { $CmdParts += "--show"; $CmdParts += $Show }
+if ($Hide) { $CmdParts += "--hide"; $CmdParts += $Hide }
+if ($WarnTokens) { $CmdParts += "--warn-tokens"; $CmdParts += $WarnTokens }
 if ($Compact) { $CmdParts += "--compact" }
 $StatusCommand = $CmdParts -join " "
 
@@ -88,10 +96,17 @@ if (Test-Path $SettingsFile) {
     }
 }
 
-$StatusLineConfig = [PSCustomObject]@{
+$StatusLineConfig = [ordered]@{
     type    = "command"
     command = $StatusCommand
 }
+if ($Padding -ge 0) {
+    $StatusLineConfig["padding"] = $Padding
+}
+if ($Stack) {
+    $StatusLineConfig["stack_with_default"] = $true
+}
+$StatusLineConfig = [PSCustomObject]$StatusLineConfig
 
 if ($SettingsObj.PSObject.Properties.Name -contains "statusLine") {
     $SettingsObj.statusLine = $StatusLineConfig
@@ -111,6 +126,9 @@ $PreviewArgs += $TargetScript
 $PreviewArgs += "--preview"
 if ($Style) { $PreviewArgs += "--style"; $PreviewArgs += $Style }
 if ($Theme) { $PreviewArgs += "--theme"; $PreviewArgs += $Theme }
+if ($Show) { $PreviewArgs += "--show"; $PreviewArgs += $Show }
+if ($Hide) { $PreviewArgs += "--hide"; $PreviewArgs += $Hide }
+if ($WarnTokens) { $PreviewArgs += "--warn-tokens"; $PreviewArgs += $WarnTokens }
 if ($Compact) { $PreviewArgs += "--compact" }
 & $Py.Exe @PreviewArgs
 

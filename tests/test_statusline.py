@@ -87,6 +87,76 @@ class StatuslineRenderTests(unittest.TestCase):
         self.assertIn("gemini-5h", buckets)
         self.assertNotIn("claude-5h", buckets)
 
+    def test_parse_token_threshold_formats(self) -> None:
+        self.assertEqual(statusline.parse_token_threshold("200k"), 200_000)
+        self.assertEqual(statusline.parse_token_threshold("150K"), 150_000)
+        self.assertEqual(statusline.parse_token_threshold("1.5m"), 1_500_000)
+        self.assertEqual(statusline.parse_token_threshold("250000"), 250_000)
+        self.assertEqual(statusline.parse_token_threshold("0"), 0)
+        self.assertEqual(statusline.parse_token_threshold("off"), 0)
+        self.assertEqual(statusline.parse_token_threshold("invalid"), statusline.DEFAULT_WARN_TOKENS)
+
+    def test_custom_warn_tokens_badge(self) -> None:
+        out_hit = statusline.render(statusline.SAMPLE_PAYLOAD, warn_tokens="150k")
+        self.assertIn("⚠ >150K", statusline.ANSI_RE.sub("", out_hit))
+
+        out_miss = statusline.render(statusline.SAMPLE_PAYLOAD, warn_tokens="500k")
+        self.assertNotIn("⚠ >", statusline.ANSI_RE.sub("", out_miss))
+
+        out_off = statusline.render(statusline.SAMPLE_PAYLOAD, warn_tokens="off")
+        self.assertNotIn("⚠ >", statusline.ANSI_RE.sub("", out_off))
+
+        payload_flag = {
+            "model": {"display_name": "Gemini 4 Pro"},
+            "exceeds_200k_tokens": True,
+            "terminal_width": 100,
+        }
+        self.assertIn("⚠ >200K", statusline.ANSI_RE.sub("", statusline.render(payload_flag)))
+
+    def test_cache_hit_rate_and_hide(self) -> None:
+        plain = statusline.ANSI_RE.sub("", statusline.render(statusline.SAMPLE_PAYLOAD))
+        self.assertIn("cache 25%", plain)
+
+        hidden = statusline.ANSI_RE.sub(
+            "", statusline.render(statusline.SAMPLE_PAYLOAD, hide="cache")
+        )
+        self.assertNotIn("cache ", hidden)
+
+    def test_project_and_git_branch(self) -> None:
+        plain = statusline.ANSI_RE.sub("", statusline.render(statusline.SAMPLE_PAYLOAD))
+        self.assertIn("agy-statusline (main)", plain)
+
+        hidden = statusline.ANSI_RE.sub(
+            "", statusline.render(statusline.SAMPLE_PAYLOAD, hide="git")
+        )
+        self.assertNotIn("agy-statusline", hidden)
+
+        # Direct .git/HEAD read on this repo (no subprocess)
+        branch = statusline.read_git_branch(str(ROOT))
+        self.assertTrue(branch is not None and len(branch) > 0)
+
+    def test_extra_official_fields_and_remaining_amount(self) -> None:
+        payload = {
+            "model": {"display_name": "Gemini 4 Neon"},
+            "agent": {"name": "reviewer"},
+            "artifact_count": 3,
+            "conversation_title": "Refactor statusline widgets cleanly",
+            "quota": {
+                "gemini-credits": {"remaining_amount": 42, "reset_in_seconds": 3600},
+            },
+            "terminal_width": 110,
+        }
+        for style in statusline.STYLES:
+            with self.subTest(style=style):
+                plain = statusline.ANSI_RE.sub(
+                    "", statusline.render(payload, style_name=style, show="title")
+                )
+                self.assertIn("42", plain)
+                if style != "compact":
+                    self.assertIn("@reviewer", plain.lower())
+                    self.assertIn("3 artifacts", plain.lower())
+                    self.assertIn("refactor statusline", plain.lower())
+
 
 class StatuslineCLITests(unittest.TestCase):
     def _run(self, *args: str, stdin: str = "") -> subprocess.CompletedProcess[str]:
@@ -108,6 +178,11 @@ class StatuslineCLITests(unittest.TestCase):
         self.assertEqual(res.returncode, 0)
         expected = list(statusline.THEMES.keys()) + ["auto"]
         self.assertEqual(res.stdout.strip().splitlines(), expected)
+
+    def test_list_widgets(self) -> None:
+        res = self._run("--list-widgets")
+        self.assertEqual(res.returncode, 0)
+        self.assertEqual(res.stdout.strip().splitlines(), sorted(statusline.ALL_WIDGETS))
 
     def test_preview_flags_succeed(self) -> None:
         for flag in ("--preview", "--preview-styles", "--preview-themes"):
