@@ -45,15 +45,15 @@ Default is `--style tree --theme tokyo-night`. You can freely combine any **layo
 ### Layout Styles (`--style`)
 
 #### `tree` (default)
-Clean 3-line tree guide (`●` / `├` / `╰`).
+Clean 3-line tree guide.
 ![tree style](./assets/style-tree.png)
 
 #### `box`
-Rounded card dashboard (`╭─ ... ╮` / `│ ... │` / `╰───╯`).
+Rounded card dashboard.
 ![box style](./assets/style-box.png)
 
 #### `retro`
-Terminal block gauge (`[████░░░░]`) with `//` separators.
+Terminal block gauge with slash separators.
 ![retro style](./assets/style-retro.png)
 
 #### `compact`
