@@ -35,7 +35,7 @@ Then run `/statusline enable` in an active `agy` session, or start a new session
 - **Project & Git Branch (0 ms overhead)**: Displays the active workspace name and Git branch (`agy-statusline (main)`) by reading `.git/HEAD` directly without spawning `git`.
 - **Model-aware Quota display**: Shows remaining quota percentage (or `remaining_amount` credits), ring indicator (`● ◕ ◑ ◔ ○`), and reset countdown. Automatically filters to the active model family (hides 3P buckets while using Gemini, and vice versa).
 - **Agent telemetry**: Displays agent state icon, custom `@agent` name, active model, cycle mode (`auto` / `plan` / `accept-edits`), sandbox badge, running subagents/tasks, artifact count, queued inputs, Vim mode, optional conversation title, and estimated session cost.
-- **Styles, Themes & Widgets**: Mix and match **5 layout styles** (`tree`, `box`, `pill`, `retro`, `compact`), **7 color themes** + `auto`, and widget toggles (`--show` / `--hide`).
+- **Styles, Themes & Widgets**: Mix and match **4 layout styles** (`tree`, `box`, `retro`, `compact`), **7 color themes** + `auto`, subtle top/bottom padding (`--no-pad` to disable), and widget toggles (`--show` / `--hide`).
 - **Responsive & Zero dependencies**: Adapts gracefully for narrow terminals (`< 70` / `< 80` cols), pure Python 3 standard library, executes in ~20 ms.
 
 ## Styles & Themes / 스타일 컨셉 및 테마
@@ -51,10 +51,6 @@ Clean 3-line tree guide (`●` / `├` / `╰`).
 #### `box`
 Rounded card dashboard (`╭─ ... ╮` / `│ ... │` / `╰───╯`).
 ![box style](./assets/style-box.png)
-
-#### `pill`
-Modern ANSI chip/HUD badges (no Nerd Font needed).
-![pill style](./assets/style-pill.png)
 
 #### `retro`
 Terminal block gauge (`[████░░░░]`) with `//` separators.
@@ -74,8 +70,8 @@ Ultra-minimal single line.
 # Example: rounded box card + Catppuccin palette
 curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style box --theme catppuccin
 
-# Example: modern HUD pills + Nord palette
-curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style pill --theme nord
+# Example: retro block gauge + Nord palette
+curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style retro --theme nord
 ```
 
 Or edit `statusLine.command` in `~/.gemini/antigravity-cli/settings.json`:
@@ -89,7 +85,7 @@ Or edit `statusLine.command` in `~/.gemini/antigravity-cli/settings.json`:
 }
 ```
 
-Environment variables are also supported: `AGY_STATUSLINE_STYLE`, `AGY_STATUSLINE_THEME`, `AGY_STATUSLINE_SHOW`, `AGY_STATUSLINE_HIDE`, `AGY_STATUSLINE_WARN_TOKENS`, `AGY_STATUSLINE_COMPACT=1`.
+Environment variables are also supported: `AGY_STATUSLINE_STYLE`, `AGY_STATUSLINE_THEME`, `AGY_STATUSLINE_SHOW`, `AGY_STATUSLINE_HIDE`, `AGY_STATUSLINE_WARN_TOKENS`, `AGY_STATUSLINE_PAD=0`, `AGY_STATUSLINE_COMPACT=1`.
 
 ### Widgets, Warning Threshold & Official `statusLine` Options
 
@@ -102,21 +98,21 @@ curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/inst
 # Toggle widgets (default: git,cache,warn,artifacts,cost,quota | opt-in: title)
 curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --show title --hide cost
 
-# Add top padding (great for box/pill) or stack below the built-in status line
+# Add extra settings.json padding or stack below the built-in status line
 curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style box --padding 1 --stack
 ```
 
 ## Local Preview & Testing / 로컬 테스트
 
 ```bash
-# Preview all 5 layout styles at once
+# Preview all 4 layout styles at once
 ~/.gemini/antigravity-cli/statusline.py --preview-styles
 
 # Preview all 7 color themes at once
 ~/.gemini/antigravity-cli/statusline.py --preview-themes
 
 # Mix and match any style + theme
-~/.gemini/antigravity-cli/statusline.py --preview --style pill --theme dracula
+~/.gemini/antigravity-cli/statusline.py --preview --style box --theme dracula
 ```
 
 ## Manual Install

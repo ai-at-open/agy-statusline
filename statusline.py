@@ -141,7 +141,7 @@ THEMES: dict[str, dict[str, str]] = {
     },
 }
 
-STYLES = ("tree", "box", "pill", "retro", "compact")
+STYLES = ("tree", "box", "retro", "compact")
 DEFAULT_THEME = "tokyo-night"
 DEFAULT_STYLE = "tree"
 DEFAULT_WARN_TOKENS = 200_000
@@ -461,9 +461,8 @@ def collect_meta_badges(
     width: int,
     p: dict[str, str],
     widgets: set[str] | None = None,
-    warn_tokens: int = DEFAULT_WARN_TOKENS,
 ) -> list[tuple[str, str]]:
-    """Return list of (color, label) badges for active telemetry."""
+    """Return list of (color, label) badges for header (identity, workspace, session)."""
     active = DEFAULT_WIDGETS if widgets is None else widgets
     badges: list[tuple[str, str]] = []
 
@@ -479,15 +478,6 @@ def collect_meta_badges(
         proj_git = resolve_project_and_branch(data)
         if proj_git:
             badges.append((p["sub"], proj_git))
-
-    warn_badge = compute_warn_badge(data, warn_tokens, active, p)
-    if warn_badge:
-        badges.append(warn_badge)
-
-    if "cache" in active and width >= 80:
-        cache_pct = compute_cache_hit_pct(data)
-        if cache_pct is not None:
-            badges.append((p["cyan"], f"cache {cache_pct:.0f}%"))
 
     sandbox = data.get("sandbox") or {}
     if sandbox.get("enabled"):
@@ -538,50 +528,71 @@ def render_header(
     width: int,
     p: dict[str, str],
     widgets: set[str] | None = None,
-    warn_tokens: int = DEFAULT_WARN_TOKENS,
 ) -> str:
     st_color, st_icon = state_visual(data, p)
     model = data.get("model") or {}
     model_name = model.get("display_name") or model.get("id") or "No model"
 
     parts = [f"{st_color}{st_icon}{RESET} {BOLD}{p['text']}{model_name}{RESET}"]
-    for col, text in collect_meta_badges(data, width, p, widgets=widgets, warn_tokens=warn_tokens):
+    for col, text in collect_meta_badges(data, width, p, widgets=widgets):
         parts.append(f"{col}{text}{RESET}")
 
     sep = f"  {p['muted']}·{RESET}  "
     return sep.join(parts)
 
 
-def render_context(data: dict, width: int, p: dict[str, str]) -> str:
+def render_context(
+    data: dict,
+    width: int,
+    p: dict[str, str],
+    widgets: set[str] | None = None,
+    warn_tokens: int = DEFAULT_WARN_TOKENS,
+) -> str:
+    active = DEFAULT_WIDGETS if widgets is None else widgets
     cw = data.get("context_window") or {}
     size = cw.get("context_window_size") or 0
     used_pct = cw.get("used_percentage")
     if used_pct is None:
         used_pct = 0.0
 
-    bar_w = 22 if width >= 90 else (16 if width >= 70 else 10)
+    bar_w = 20 if width >= 90 else (14 if width >= 70 else 10)
     bar = render_bar(used_pct, p, bar_w)
     pct_color = usage_color(used_pct, p)
     pct_text = f"{used_pct:.0f}%" if (used_pct >= 10 or used_pct == 0) else f"{used_pct:.1f}%"
     pct_str = f"{pct_color}{BOLD}{pct_text}{RESET}"
 
+    warn_badge = compute_warn_badge(data, warn_tokens, active, p)
+
     if size > 0:
         used_tokens = size * (used_pct / 100.0)
         free_tokens = max(0.0, size - used_tokens)
-        if width >= 80:
+        if width >= 80 and not warn_badge:
             detail = (
                 f"{p['text']}{fmt_tokens(used_tokens)}{RESET}"
                 f"{p['label']} / {fmt_tokens(size)}{RESET}"
                 f"  {p['muted']}({p['label']}Free {fmt_tokens(free_tokens)}{p['muted']}){RESET}"
             )
         else:
-            detail = f"{p['sub']}{fmt_tokens(used_tokens)}/{fmt_tokens(size)}{RESET}"
+            detail = f"{p['text']}{fmt_tokens(used_tokens)}{RESET}{p['label']} / {fmt_tokens(size)}{RESET}"
     else:
         total = (cw.get("total_input_tokens") or 0) + (cw.get("total_output_tokens") or 0)
         detail = f"{p['sub']}{fmt_tokens(total)} tok{RESET}" if total > 0 else f"{p['label']}ready{RESET}"
 
+    extras: list[str] = []
+    if warn_badge:
+        extras.append(f"{warn_badge[0]}{BOLD}{warn_badge[1]}{RESET}")
+    if "cache" in active and width >= 80:
+        cache_pct = compute_cache_hit_pct(data)
+        if cache_pct is not None:
+            extras.append(f"{p['cyan']}cache {cache_pct:.0f}%{RESET}")
+
+    extra_str = ""
+    if extras:
+        sep = f"  {p['muted']}·{RESET}  "
+        extra_str = sep + sep.join(extras)
+
     label = f"{p['label']}Context{RESET}" if width >= 70 else f"{p['label']}Ctx{RESET}"
-    return f"{label}  {bar}  {pct_str}  {detail}"
+    return f"{label}  {bar}  {pct_str}  {detail}{extra_str}"
 
 
 def bucket_family(bucket_id: str) -> str:
@@ -668,8 +679,8 @@ def render_style_tree(
     widgets: set[str],
     warn_tokens: int,
 ) -> str:
-    header_line = render_header(data, width, p, widgets=widgets, warn_tokens=warn_tokens)
-    context_line = render_context(data, width, p)
+    header_line = render_header(data, width, p, widgets=widgets)
+    context_line = render_context(data, width, p, widgets=widgets, warn_tokens=warn_tokens)
     quota_line = render_quota(data, width, p) if "quota" in widgets else None
 
     if quota_line:
@@ -694,87 +705,27 @@ def render_style_box(
     warn_tokens: int,
 ) -> str:
     """Clean rounded card/box dashboard."""
-    inner_max = max(44, width - 4)
-    header_line = render_header(data, inner_max, p, widgets=widgets, warn_tokens=warn_tokens)
-    context_line = render_context(data, inner_max, p)
+    inner_max = max(44, width - 6)
+    header_line = render_header(data, inner_max, p, widgets=widgets)
+    context_line = render_context(data, inner_max, p, widgets=widgets, warn_tokens=warn_tokens)
     quota_line = render_quota(data, inner_max, p) if "quota" in widgets else None
 
     body = [context_line]
     if quota_line:
         body.append(quota_line)
 
-    content_w = max([vis_len(header_line) + 2] + [vis_len(row) for row in body])
-    box_w = min(inner_max, content_w + 2)
+    content_w = max([vis_len(header_line) + 3] + [vis_len(row) + 2 for row in body])
+    box_w = min(inner_max + 2, content_w + 2)
 
     top_fill = max(1, box_w - vis_len(header_line) - 3)
     top = f"{p['muted']}╭─{RESET} {header_line} {p['muted']}{'─' * top_fill}╮{RESET}"
 
     rows = [top]
     for row in body:
-        pad = max(0, box_w - vis_len(row) - 1)
-        rows.append(f"{p['muted']}│{RESET} {row}{' ' * pad}{p['muted']}│{RESET}")
+        pad = max(0, box_w - vis_len(row) - 2)
+        rows.append(f"{p['muted']}│{RESET}  {row}{' ' * pad}{p['muted']}│{RESET}")
     rows.append(f"{p['muted']}╰{'─' * box_w}╯{RESET}")
     return "\n".join(rows) + "\n"
-
-
-def render_style_pill(
-    data: dict,
-    width: int,
-    p: dict[str, str],
-    widgets: set[str],
-    warn_tokens: int,
-) -> str:
-    """Modern ANSI background chip/HUD style (no Nerd Font needed)."""
-    st_color, st_icon = state_visual(data, p)
-    model = data.get("model") or {}
-    model_name = model.get("display_name") or model.get("id") or "No model"
-
-    row1 = [f"{p['accent_bg']}{st_color} {st_icon} {BOLD}{p['accent_fg']}{model_name} {RESET}"]
-    for col, text in collect_meta_badges(data, width, p, widgets=widgets, warn_tokens=warn_tokens):
-        row1.append(f"{p['chip_bg']}{col} {text} {RESET}")
-
-    cw = data.get("context_window") or {}
-    size = cw.get("context_window_size") or 0
-    used_pct = cw.get("used_percentage")
-    if used_pct is None:
-        used_pct = 0.0
-    bar_w = 14 if width >= 90 else 10
-    bar = render_bar(used_pct, p, bar_w, fill_ch="█", empty_ch="░")
-    pct_color = usage_color(used_pct, p)
-    pct_text = f"{used_pct:.0f}%" if (used_pct >= 10 or used_pct == 0) else f"{used_pct:.1f}%"
-
-    ctx_chip = (
-        f"{p['chip_bg']}{p['label']} CTX {bar}{p['chip_bg']} {pct_color}{BOLD}{pct_text} {RESET}"
-    )
-    if size > 0 and width >= 85:
-        used_tokens = size * (used_pct / 100.0)
-        ctx_chip = (
-            f"{p['chip_bg']}{p['label']} CTX {bar}{p['chip_bg']} {pct_color}{BOLD}{pct_text}"
-            f"{RESET}{p['chip_bg']} {p['sub']}{fmt_tokens(used_tokens)}/{fmt_tokens(size)} {RESET}"
-        )
-
-    row2 = [ctx_chip]
-    if "quota" in widgets:
-        for bucket_id, info in filter_quota_buckets(data):
-            frac = info.get("remaining_fraction")
-            amount = info.get("remaining_amount")
-            name = short_bucket_label(bucket_id, include_family=False)
-            reset_s = fmt_duration(info.get("reset_in_seconds"))
-            reset_part = f" {p['label']}{reset_s}" if reset_s and width >= 90 else ""
-            if isinstance(frac, (int, float)):
-                left_pct = max(0.0, min(100.0, frac * 100.0))
-                col = quota_color(left_pct, p)
-                row2.append(
-                    f"{p['chip_bg']}{p['sub']} {name} {col}{BOLD}{left_pct:.0f}%{RESET}"
-                    f"{p['chip_bg']}{reset_part} {RESET}"
-                )
-            elif amount is not None:
-                row2.append(
-                    f"{p['chip_bg']}{p['sub']} {name} {p['green']}{BOLD}{amount}{RESET}"
-                    f"{p['chip_bg']}{reset_part} {RESET}"
-                )
-
-    return " ".join(row1) + "\n" + " ".join(row2) + "\n"
 
 
 def render_style_retro(
@@ -790,7 +741,7 @@ def render_style_retro(
     model_name = model.get("display_name") or model.get("id") or "No model"
 
     head_parts = [f"{p['cyan']}▸{RESET} {st_color}{st_icon}{RESET} {BOLD}{p['text']}{model_name}{RESET}"]
-    for col, text in collect_meta_badges(data, width, p, widgets=widgets, warn_tokens=warn_tokens):
+    for col, text in collect_meta_badges(data, width, p, widgets=widgets):
         head_parts.append(f"{col}{text.upper()}{RESET}")
     line1 = f" {p['muted']}//{RESET} ".join(head_parts)
 
@@ -804,13 +755,29 @@ def render_style_retro(
     pct_color = usage_color(used_pct, p)
     pct_text = f"{used_pct:.0f}%" if (used_pct >= 10 or used_pct == 0) else f"{used_pct:.1f}%"
 
+    warn_badge = compute_warn_badge(data, warn_tokens, widgets, p)
+
     ctx_detail = ""
     if size > 0:
         used_tokens = size * (used_pct / 100.0)
         free_tokens = max(0.0, size - used_tokens)
-        ctx_detail = f" {p['text']}{fmt_tokens(used_tokens)}{p['label']}/{fmt_tokens(size)} FREE:{fmt_tokens(free_tokens)}{RESET}"
+        if warn_badge:
+            ctx_detail = f" {p['text']}{fmt_tokens(used_tokens)}{p['label']}/{fmt_tokens(size)}{RESET}"
+        else:
+            ctx_detail = f" {p['text']}{fmt_tokens(used_tokens)}{p['label']}/{fmt_tokens(size)} FREE:{fmt_tokens(free_tokens)}{RESET}"
 
-    line2 = f"{p['label']}CTX{RESET} {p['muted']}[{RESET}{bar}{p['muted']}]{RESET} {pct_color}{BOLD}{pct_text}{RESET}{ctx_detail}"
+    ctx_extras: list[str] = []
+    if warn_badge:
+        ctx_extras.append(f"{warn_badge[0]}{BOLD}{warn_badge[1]}{RESET}")
+    if "cache" in widgets and width >= 80:
+        cache_pct = compute_cache_hit_pct(data)
+        if cache_pct is not None:
+            ctx_extras.append(f"{p['cyan']}CACHE:{cache_pct:.0f}%{RESET}")
+    extra_suffix = ""
+    if ctx_extras:
+        extra_suffix = f" {p['muted']}//{RESET} " + f" {p['muted']}//{RESET} ".join(ctx_extras)
+
+    line2 = f"{p['label']}CTX{RESET} {p['muted']}[{RESET}{bar}{p['muted']}]{RESET} {pct_color}{BOLD}{pct_text}{RESET}{ctx_detail}{extra_suffix}"
 
     q_items = []
     if "quota" in widgets:
@@ -856,10 +823,6 @@ def render_style_compact(
         if proj_git:
             parts.append(f"{p['sub']}{proj_git}{RESET}")
 
-    warn_badge = compute_warn_badge(data, warn_tokens, widgets, p)
-    if warn_badge:
-        parts.append(f"{warn_badge[0]}{BOLD}{warn_badge[1]}{RESET}")
-
     cw = data.get("context_window") or {}
     size = cw.get("context_window_size") or 0
     used_pct = cw.get("used_percentage")
@@ -872,6 +835,9 @@ def render_style_compact(
     if size > 0 and width >= 100:
         used_tokens = size * (used_pct / 100.0)
         ctx_part += f" {p['label']}({fmt_tokens(used_tokens)}/{fmt_tokens(size)}){RESET}"
+    warn_badge = compute_warn_badge(data, warn_tokens, widgets, p)
+    if warn_badge:
+        ctx_part += f" {warn_badge[0]}{BOLD}{warn_badge[1]}{RESET}"
     parts.append(ctx_part)
 
     if "cache" in widgets and width >= 120:
@@ -903,6 +869,7 @@ def render(
     show: str | None = None,
     hide: str | None = None,
     warn_tokens: str | int | float | None = None,
+    pad: bool = True,
 ) -> str:
     _, p = resolve_palette(theme_name)
     style = resolve_style(style_name, compact)
@@ -911,23 +878,28 @@ def render(
     width = data.get("terminal_width") or 100
 
     if style == "box":
-        return render_style_box(data, width, p, widgets, threshold)
-    if style == "pill":
-        return render_style_pill(data, width, p, widgets, threshold)
-    if style == "retro":
-        return render_style_retro(data, width, p, widgets, threshold)
-    if style == "compact":
-        return render_style_compact(data, width, p, widgets, threshold)
-    return render_style_tree(data, width, p, widgets, threshold)
+        out = render_style_box(data, width, p, widgets, threshold)
+    elif style == "retro":
+        out = render_style_retro(data, width, p, widgets, threshold)
+    elif style == "compact":
+        out = render_style_compact(data, width, p, widgets, threshold)
+    else:
+        out = render_style_tree(data, width, p, widgets, threshold)
+
+    if pad:
+        return f"\n{out}\n"
+    return out
 
 
 def parse_args(argv: list[str]) -> dict[str, object]:
+    pad_env = os.environ.get("AGY_STATUSLINE_PAD", "1").strip().lower()
     opts: dict[str, object] = {
         "theme": None,
         "style": None,
         "show": None,
         "hide": None,
         "warn_tokens": None,
+        "pad": pad_env not in ("0", "false", "no", "off"),
         "compact": os.environ.get("AGY_STATUSLINE_COMPACT", "").strip().lower() in ("1", "true", "yes"),
         "preview": False,
         "preview_themes": False,
@@ -969,6 +941,8 @@ def parse_args(argv: list[str]) -> dict[str, object]:
             continue
         elif arg.startswith("--warn-tokens="):
             opts["warn_tokens"] = arg.split("=", 1)[1]
+        elif arg == "--no-pad":
+            opts["pad"] = False
         elif arg == "--compact":
             opts["compact"] = True
         elif arg == "--preview":
@@ -1006,6 +980,7 @@ def main() -> None:
         "show": opts["show"],
         "hide": opts["hide"],
         "warn_tokens": opts["warn_tokens"],
+        "pad": bool(opts["pad"]),
     }
 
     if opts["preview_styles"]:
@@ -1015,7 +990,6 @@ def main() -> None:
             sys.stdout.write(
                 render(SAMPLE_PAYLOAD, theme_name=theme, style_name=style, **render_kwargs)  # type: ignore[arg-type]
             )
-            sys.stdout.write("\n")
         return
 
     if opts["preview_themes"]:
@@ -1026,7 +1000,6 @@ def main() -> None:
             sys.stdout.write(
                 render(SAMPLE_PAYLOAD, theme_name=name, style_name=style, compact=compact, **render_kwargs)  # type: ignore[arg-type]
             )
-            sys.stdout.write("\n")
         return
 
     if opts["preview"]:

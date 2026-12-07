@@ -37,13 +37,31 @@ class StatuslineRenderTests(unittest.TestCase):
         lines = [line for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
 
-    def test_pill_preserves_chip_bg_on_percentage(self) -> None:
-        palette = statusline.THEMES["tokyo-night"]
-        out = statusline.render(
-            statusline.SAMPLE_PAYLOAD, theme_name="tokyo-night", style_name="pill"
+    def test_default_vertical_padding_and_no_pad(self) -> None:
+        padded = statusline.render(statusline.SAMPLE_PAYLOAD, style_name="tree")
+        self.assertTrue(padded.startswith("\n"))
+        self.assertTrue(padded.endswith("\n\n"))
+
+        unpadded = statusline.render(
+            statusline.SAMPLE_PAYLOAD, style_name="tree", pad=False
         )
-        # Regression guard: chip_bg must be re-applied after render_bar() RESET
-        self.assertIn(f"{palette['chip_bg']} {palette['cyan']}{statusline.BOLD}18%", out)
+        self.assertFalse(unpadded.startswith("\n"))
+        self.assertFalse(unpadded.endswith("\n\n"))
+
+    def test_context_row_owns_cache_and_warn_badges(self) -> None:
+        out = statusline.render(
+            statusline.SAMPLE_PAYLOAD, style_name="tree", warn_tokens="150k", pad=False
+        )
+        lines = [statusline.ANSI_RE.sub("", l) for l in out.splitlines() if l.strip()]
+        self.assertEqual(len(lines), 3)
+        # Line 1: header (identity + workspace), no cache/warn clutter
+        self.assertIn("agy-statusline (main)", lines[0])
+        self.assertNotIn("cache", lines[0])
+        self.assertNotIn("⚠ >150K", lines[0])
+        # Line 2: context owns cache hit rate and token warning badge
+        self.assertIn("Context", lines[1])
+        self.assertIn("⚠ >150K", lines[1])
+        self.assertIn("cache 25%", lines[1])
 
     def test_narrow_terminal_width(self) -> None:
         narrow = dict(statusline.SAMPLE_PAYLOAD)

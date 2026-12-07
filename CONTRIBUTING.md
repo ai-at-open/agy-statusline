@@ -31,7 +31,7 @@ python3 statusline.py --preview-styles
 python3 statusline.py --preview-themes
 
 # Preview a specific combination
-python3 statusline.py --preview --style pill --theme nord
+python3 statusline.py --preview --style box --theme nord
 ```
 
 Run the test suite and syntax checks:
