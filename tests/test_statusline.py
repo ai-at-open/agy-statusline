@@ -1,0 +1,130 @@
+"""Unit tests for agy-statusline (zero external dependencies)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import statusline  # noqa: E402
+
+
+class StatuslineRenderTests(unittest.TestCase):
+    def test_all_styles_render_sample_payload(self) -> None:
+        for style in statusline.STYLES:
+            with self.subTest(style=style):
+                out = statusline.render(statusline.SAMPLE_PAYLOAD, style_name=style)
+                plain = statusline.ANSI_RE.sub("", out)
+                self.assertTrue(out.endswith("\n"))
+                self.assertIn("Gemini 4 Neon", plain)
+                self.assertIn("18%", plain)
+
+    def test_all_themes_render_with_default_style(self) -> None:
+        for theme in list(statusline.THEMES.keys()) + ["auto"]:
+            with self.subTest(theme=theme):
+                out = statusline.render(statusline.SAMPLE_PAYLOAD, theme_name=theme)
+                plain = statusline.ANSI_RE.sub("", out)
+                self.assertIn("Context", plain)
+                self.assertIn("Quota", plain)
+
+    def test_compact_style_is_single_line(self) -> None:
+        out = statusline.render(statusline.SAMPLE_PAYLOAD, style_name="compact")
+        lines = [line for line in out.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1)
+
+    def test_pill_preserves_chip_bg_on_percentage(self) -> None:
+        palette = statusline.THEMES["tokyo-night"]
+        out = statusline.render(
+            statusline.SAMPLE_PAYLOAD, theme_name="tokyo-night", style_name="pill"
+        )
+        # Regression guard: chip_bg must be re-applied after render_bar() RESET
+        self.assertIn(f"{palette['chip_bg']} {palette['cyan']}{statusline.BOLD}18%", out)
+
+    def test_narrow_terminal_width(self) -> None:
+        narrow = dict(statusline.SAMPLE_PAYLOAD)
+        narrow["terminal_width"] = 60
+        for style in statusline.STYLES:
+            with self.subTest(style=style):
+                out = statusline.render(narrow, style_name=style)
+                self.assertTrue(out.strip())
+
+    def test_empty_payload_graceful(self) -> None:
+        for style in statusline.STYLES:
+            with self.subTest(style=style):
+                out = statusline.render({}, style_name=style)
+                plain = statusline.ANSI_RE.sub("", out)
+                self.assertIn("No model", plain)
+
+    def test_high_usage_and_low_quota_thresholds(self) -> None:
+        payload = {
+            "model": {"display_name": "Gemini 4 Pro", "id": "gemini-4-pro"},
+            "context_window": {"context_window_size": 1_000_000, "used_percentage": 92.4},
+            "quota": {
+                "gemini-5h": {"remaining_fraction": 0.12, "reset_in_seconds": 900},
+            },
+            "terminal_width": 100,
+        }
+        out = statusline.render(payload, theme_name="tokyo-night", style_name="tree")
+        self.assertIn(statusline.THEMES["tokyo-night"]["red"], out)
+        plain = statusline.ANSI_RE.sub("", out)
+        self.assertIn("92%", plain)
+        self.assertIn("12%", plain)
+
+    def test_quota_family_filtering(self) -> None:
+        payload = {
+            "model": {"display_name": "Gemini 4 Neon", "id": "gemini-4-neon"},
+            "quota": {
+                "gemini-5h": {"remaining_fraction": 0.80, "reset_in_seconds": 3600},
+                "claude-5h": {"remaining_fraction": 0.40, "reset_in_seconds": 3600},
+            },
+        }
+        buckets = dict(statusline.filter_quota_buckets(payload))
+        self.assertIn("gemini-5h", buckets)
+        self.assertNotIn("claude-5h", buckets)
+
+
+class StatuslineCLITests(unittest.TestCase):
+    def _run(self, *args: str, stdin: str = "") -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(ROOT / "statusline.py"), *args],
+            input=stdin,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+    def test_list_styles(self) -> None:
+        res = self._run("--list-styles")
+        self.assertEqual(res.returncode, 0)
+        self.assertEqual(res.stdout.strip().splitlines(), list(statusline.STYLES))
+
+    def test_list_themes(self) -> None:
+        res = self._run("--list-themes")
+        self.assertEqual(res.returncode, 0)
+        expected = list(statusline.THEMES.keys()) + ["auto"]
+        self.assertEqual(res.stdout.strip().splitlines(), expected)
+
+    def test_preview_flags_succeed(self) -> None:
+        for flag in ("--preview", "--preview-styles", "--preview-themes"):
+            with self.subTest(flag=flag):
+                res = self._run(flag)
+                self.assertEqual(res.returncode, 0)
+                self.assertTrue(res.stdout.strip())
+
+    def test_stdin_json_and_malformed_json(self) -> None:
+        ok = self._run(stdin=json.dumps(statusline.SAMPLE_PAYLOAD))
+        self.assertEqual(ok.returncode, 0)
+        self.assertIn("Gemini 4 Neon", statusline.ANSI_RE.sub("", ok.stdout))
+
+        bad = self._run(stdin="{not valid json")
+        self.assertEqual(bad.returncode, 0)
+        self.assertEqual(bad.stdout, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

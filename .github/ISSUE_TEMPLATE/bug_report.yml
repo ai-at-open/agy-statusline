@@ -1,0 +1,33 @@
+name: Bug Report
+description: Report a rendering issue, crash, or installer problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly.
+    validations:
+      required: true
+
+  - type: input
+    id: flags
+    attributes:
+      label: Style / Theme flags
+      placeholder: "e.g. --style pill --theme nord (or default)"
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, terminal emulator, Python version, and agy version.
+      placeholder: "e.g. macOS 15, Ghostty, Python 3.12, agy 1.5.25"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce / Screenshot
+      description: Paste any command output, error message, or screenshot (please redact emails/tokens).

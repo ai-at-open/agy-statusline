@@ -145,6 +145,11 @@ curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/inst
    rm -f ~/.gemini/antigravity-cli/statusline.py
    ```
 
+## Contributing / 기여하기
+
+Contributions are welcome — new layout styles (`--style`), color themes (`--theme`), installer improvements, and bug fixes!  
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup, design principles, and test commands.
+
 ## License
 
 MIT
