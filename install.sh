@@ -11,7 +11,46 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ "${1:-}" == "--uninstall" ]]; then
+UNINSTALL=0
+THEME=""
+STYLE=""
+COMPACT=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --uninstall)
+      UNINSTALL=1
+      shift
+      ;;
+    --theme)
+      THEME="${2:-}"
+      shift 2
+      ;;
+    --theme=*)
+      THEME="${1#--theme=}"
+      shift
+      ;;
+    --style)
+      STYLE="${2:-}"
+      shift 2
+      ;;
+    --style=*)
+      STYLE="${1#--style=}"
+      shift
+      ;;
+    --compact)
+      COMPACT=1
+      shift
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      echo "Usage: install.sh [--style <name>] [--theme <name>] [--compact] [--uninstall]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ "${UNINSTALL}" -eq 1 ]]; then
   rm -f "${TARGET_SCRIPT}"
   if [[ -f "${SETTINGS_FILE}" ]]; then
     python3 - "${SETTINGS_FILE}" <<'PY'
@@ -53,10 +92,25 @@ fi
 
 chmod +x "${TARGET_SCRIPT}"
 
-python3 - "${SETTINGS_FILE}" <<'PY'
+CMD="~/.gemini/antigravity-cli/statusline.py"
+PREVIEW_ARGS=(--preview)
+if [[ -n "${STYLE}" ]]; then
+  CMD="${CMD} --style ${STYLE}"
+  PREVIEW_ARGS+=(--style "${STYLE}")
+fi
+if [[ -n "${THEME}" ]]; then
+  CMD="${CMD} --theme ${THEME}"
+  PREVIEW_ARGS+=(--theme "${THEME}")
+fi
+if [[ "${COMPACT}" -eq 1 ]]; then
+  CMD="${CMD} --compact"
+  PREVIEW_ARGS+=(--compact)
+fi
+
+python3 - "${SETTINGS_FILE}" "${CMD}" <<'PY'
 import json, os, shutil, sys
 
-path = sys.argv[1]
+path, cmd = sys.argv[1], sys.argv[2]
 data = {}
 if os.path.exists(path):
     with open(path, "r", encoding="utf-8") as f:
@@ -72,7 +126,7 @@ if os.path.exists(path):
 
 data["statusLine"] = {
     "type": "command",
-    "command": "~/.gemini/antigravity-cli/statusline.py",
+    "command": cmd,
 }
 
 with open(path, "w", encoding="utf-8") as f:
@@ -84,6 +138,7 @@ PY
 echo ""
 echo "Installed agy-statusline -> ${TARGET_SCRIPT}"
 echo ""
-printf '%s' '{"model":{"display_name":"Gemini 4 Neon (Medium)"},"agent_state":"idle","cycle_mode":"auto","context_window":{"context_window_size":1048576,"used_percentage":8.8},"quota":{"gemini-5h":{"remaining_fraction":0.77,"reset_in_seconds":16140},"gemini-weekly":{"remaining_fraction":0.71,"reset_in_seconds":565200}},"terminal_width":100}' | "${TARGET_SCRIPT}"
+"${TARGET_SCRIPT}" "${PREVIEW_ARGS[@]}"
 echo ""
 echo "Next: run '/statusline enable' in agy or open a new agy session."
+echo "Tip: preview styles/themes with '${TARGET_SCRIPT} --preview-styles' or '--preview-themes'"

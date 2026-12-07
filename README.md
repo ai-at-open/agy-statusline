@@ -6,10 +6,18 @@ Google Antigravity CLI (`agy`) 하단에 **실시간 컨텍스트 사용률**과
 
 ![agy-statusline preview](./assets/preview.png)
 
-## Quick Install / 1줄 설치 (macOS · Linux)
+## Quick Install / 1줄 설치
+
+**macOS · Linux:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.ps1 | iex
 ```
 
 Or simply paste this into your `agy` chat / 또는 `agy` 채팅창에 그대로 붙여넣기:
@@ -26,8 +34,75 @@ Then run `/statusline enable` in an active `agy` session, or start a new session
 - **Context Window bar**: Live progress bar with color thresholds (cyan `< 65%`, yellow `65–84%`, red `>= 85%`), used/total tokens, and remaining free tokens.
 - **Model-aware Quota display**: Shows remaining quota percentage, ring indicator (`● ◕ ◑ ◔ ○`), and reset countdown. Automatically filters to the active model family (hides 3P buckets while using Gemini, and vice versa).
 - **Agent telemetry**: Displays agent state icon, active model, cycle mode (`auto` / `plan` / `accept-edits`), sandbox badge, running subagents/tasks, queued inputs, Vim mode, and estimated session cost.
+- **Styles & Themes**: Mix and match **5 layout styles** (`tree`, `box`, `pill`, `retro`, `compact`) with **7 color themes** (`tokyo-night`, `catppuccin`, `dracula`, `nord`, `gruvbox`, `light`, `mono`) plus `auto` (matches `agy`'s `colorScheme`).
 - **Responsive layout**: Adapts bar width and labels for narrow terminals (`< 70` / `< 80` cols).
 - **Zero dependencies**: Pure Python 3 standard library (`Python 3.7+`), executes in ~25 ms.
+
+## Styles & Themes / 스타일 컨셉 및 테마
+
+Default is `--style tree --theme tokyo-night`. You can freely combine any **layout style** with any **color theme**.
+
+### Layout Styles (`--style`)
+
+#### `tree` (default)
+Clean 3-line tree guide (`●` / `├` / `╰`).
+![tree style](./assets/style-tree.png)
+
+#### `box`
+Rounded card dashboard (`╭─ ... ╮` / `│ ... │` / `╰───╯`).
+![box style](./assets/style-box.png)
+
+#### `pill`
+Modern ANSI chip/HUD badges (no Nerd Font needed).
+![pill style](./assets/style-pill.png)
+
+#### `retro`
+Terminal block gauge (`[████░░░░]`) with `//` separators.
+![retro style](./assets/style-retro.png)
+
+#### `compact`
+Ultra-minimal single line.
+![compact style](./assets/style-compact.png)
+
+### Color Themes (`--theme`)
+
+`tokyo-night` (default), `catppuccin`, `dracula`, `nord`, `gruvbox`, `light`, `mono`, `auto` (matches `agy`'s `colorScheme`).
+
+**Install with your preferred style & theme:**
+
+```bash
+# Example: rounded box card + Catppuccin palette
+curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style box --theme catppuccin
+
+# Example: modern HUD pills + Nord palette
+curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --style pill --theme nord
+```
+
+Or edit `statusLine.command` in `~/.gemini/antigravity-cli/settings.json`:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "~/.gemini/antigravity-cli/statusline.py --style box --theme catppuccin"
+  }
+}
+```
+
+Environment variables are also supported: `AGY_STATUSLINE_STYLE`, `AGY_STATUSLINE_THEME`, `AGY_STATUSLINE_COMPACT=1`.
+
+## Local Preview & Testing / 로컬 테스트
+
+```bash
+# Preview all 5 layout styles at once
+~/.gemini/antigravity-cli/statusline.py --preview-styles
+
+# Preview all 7 color themes at once
+~/.gemini/antigravity-cli/statusline.py --preview-themes
+
+# Mix and match any style + theme
+~/.gemini/antigravity-cli/statusline.py --preview --style pill --theme dracula
+```
 
 ## Manual Install
 
@@ -50,7 +125,13 @@ Then run `/statusline enable` in an active `agy` session, or start a new session
 **1-line uninstall / 1줄 완전 삭제:**
 
 ```bash
+# macOS · Linux
 curl -fsSL https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.sh | bash -s -- --uninstall
+```
+
+```powershell
+# Windows (PowerShell)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/ai-at-open/agy-statusline/main/install.ps1))) -Uninstall
 ```
 
 **Temporarily disable / 잠시 끄기 (설정 유지):**

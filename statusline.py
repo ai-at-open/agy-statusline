@@ -4,24 +4,205 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import sys
 
-# Tokyo Night-friendly ANSI 256-color palette
 RESET = "\033[0m"
 BOLD = "\033[1m"
+ANSI_RE = re.compile(r"\033\[[0-9;]*m")
 
-FG_TEXT = "\033[38;5;253m"
-FG_SUB = "\033[38;5;247m"
-FG_LABEL = "\033[38;5;243m"
-FG_MUTED = "\033[38;5;239m"
 
-FG_CYAN = "\033[38;5;117m"
-FG_BLUE = "\033[38;5;111m"
-FG_PURPLE = "\033[38;5;141m"
-FG_GREEN = "\033[38;5;114m"
-FG_YELLOW = "\033[38;5;221m"
-FG_ORANGE = "\033[38;5;215m"
-FG_RED = "\033[38;5;203m"
+def _fg(code: int) -> str:
+    return f"\033[38;5;{code}m"
+
+
+def _bg(code: int) -> str:
+    return f"\033[48;5;{code}m"
+
+
+def vis_len(s: str) -> int:
+    return len(ANSI_RE.sub("", s))
+
+
+# Curated ANSI 256-color palettes (default: tokyo-night)
+THEMES: dict[str, dict[str, str]] = {
+    "tokyo-night": {
+        "text": _fg(253),
+        "sub": _fg(247),
+        "label": _fg(243),
+        "muted": _fg(239),
+        "cyan": _fg(117),
+        "blue": _fg(111),
+        "purple": _fg(141),
+        "green": _fg(114),
+        "yellow": _fg(221),
+        "orange": _fg(215),
+        "red": _fg(203),
+        "chip_bg": _bg(237),
+        "accent_bg": _bg(60),
+        "accent_fg": _fg(255),
+    },
+    "catppuccin": {
+        "text": _fg(189),
+        "sub": _fg(146),
+        "label": _fg(103),
+        "muted": _fg(60),
+        "cyan": _fg(116),
+        "blue": _fg(111),
+        "purple": _fg(183),
+        "green": _fg(151),
+        "yellow": _fg(223),
+        "orange": _fg(216),
+        "red": _fg(211),
+        "chip_bg": _bg(237),
+        "accent_bg": _bg(61),
+        "accent_fg": _fg(255),
+    },
+    "dracula": {
+        "text": _fg(255),
+        "sub": _fg(146),
+        "label": _fg(61),
+        "muted": _fg(239),
+        "cyan": _fg(117),
+        "blue": _fg(141),
+        "purple": _fg(212),
+        "green": _fg(84),
+        "yellow": _fg(228),
+        "orange": _fg(215),
+        "red": _fg(203),
+        "chip_bg": _bg(237),
+        "accent_bg": _bg(98),
+        "accent_fg": _fg(255),
+    },
+    "nord": {
+        "text": _fg(254),
+        "sub": _fg(146),
+        "label": _fg(67),
+        "muted": _fg(239),
+        "cyan": _fg(109),
+        "blue": _fg(110),
+        "purple": _fg(139),
+        "green": _fg(108),
+        "yellow": _fg(222),
+        "orange": _fg(173),
+        "red": _fg(167),
+        "chip_bg": _bg(237),
+        "accent_bg": _bg(67),
+        "accent_fg": _fg(255),
+    },
+    "gruvbox": {
+        "text": _fg(223),
+        "sub": _fg(246),
+        "label": _fg(243),
+        "muted": _fg(239),
+        "cyan": _fg(108),
+        "blue": _fg(109),
+        "purple": _fg(175),
+        "green": _fg(142),
+        "yellow": _fg(214),
+        "orange": _fg(208),
+        "red": _fg(167),
+        "chip_bg": _bg(237),
+        "accent_bg": _bg(95),
+        "accent_fg": _fg(223),
+    },
+    "light": {
+        "text": _fg(235),
+        "sub": _fg(240),
+        "label": _fg(244),
+        "muted": _fg(250),
+        "cyan": _fg(30),
+        "blue": _fg(25),
+        "purple": _fg(91),
+        "green": _fg(28),
+        "yellow": _fg(136),
+        "orange": _fg(166),
+        "red": _fg(160),
+        "chip_bg": _bg(254),
+        "accent_bg": _bg(25),
+        "accent_fg": _fg(255),
+    },
+    "mono": {
+        "text": _fg(255),
+        "sub": _fg(249),
+        "label": _fg(244),
+        "muted": _fg(239),
+        "cyan": _fg(252),
+        "blue": _fg(250),
+        "purple": _fg(250),
+        "green": _fg(252),
+        "yellow": _fg(254),
+        "orange": _fg(254),
+        "red": _fg(255),
+        "chip_bg": _bg(237),
+        "accent_bg": _bg(242),
+        "accent_fg": _fg(255),
+    },
+}
+
+STYLES = ("tree", "box", "pill", "retro", "compact")
+DEFAULT_THEME = "tokyo-night"
+DEFAULT_STYLE = "tree"
+
+SAMPLE_PAYLOAD = {
+    "model": {"display_name": "Gemini 4 Neon (Medium)"},
+    "agent_state": "idle",
+    "cycle_mode": "auto",
+    "context_window": {
+        "context_window_size": 1048576,
+        "used_percentage": 18.4,
+    },
+    "quota": {
+        "gemini-5h": {"remaining_fraction": 0.77, "reset_in_seconds": 16140},
+        "gemini-weekly": {"remaining_fraction": 0.71, "reset_in_seconds": 565200},
+    },
+    "terminal_width": 100,
+}
+
+
+def detect_agy_theme() -> str:
+    """Map ~/.gemini/antigravity-cli/settings.json colorScheme to a built-in theme."""
+    settings_path = os.path.expanduser("~/.gemini/antigravity-cli/settings.json")
+    try:
+        with open(settings_path, "r", encoding="utf-8") as f:
+            scheme = str(json.load(f).get("colorScheme") or "").lower()
+    except Exception:
+        return DEFAULT_THEME
+
+    if not scheme:
+        return DEFAULT_THEME
+    if "catppuccin" in scheme:
+        return "catppuccin"
+    if "dracula" in scheme:
+        return "dracula"
+    if "nord" in scheme:
+        return "nord"
+    if "gruvbox" in scheme:
+        return "gruvbox"
+    if "light" in scheme or "latte" in scheme or "day" in scheme:
+        return "light"
+    if "mono" in scheme:
+        return "mono"
+    return DEFAULT_THEME
+
+
+def resolve_palette(theme_name: str | None) -> tuple[str, dict[str, str]]:
+    raw = (theme_name or os.environ.get("AGY_STATUSLINE_THEME") or DEFAULT_THEME).strip().lower()
+    if raw == "auto":
+        raw = detect_agy_theme()
+    if raw not in THEMES:
+        raw = DEFAULT_THEME
+    return raw, THEMES[raw]
+
+
+def resolve_style(style_name: str | None, compact: bool) -> str:
+    if compact:
+        return "compact"
+    raw = (style_name or os.environ.get("AGY_STATUSLINE_STYLE") or DEFAULT_STYLE).strip().lower()
+    if raw not in STYLES:
+        return DEFAULT_STYLE
+    return raw
 
 
 def fmt_tokens(n: float) -> str:
@@ -60,87 +241,103 @@ def quota_ring(fraction: float) -> str:
     return "○"
 
 
-def usage_color(used_pct: float) -> str:
+def usage_color(used_pct: float, p: dict[str, str]) -> str:
     if used_pct >= 85:
-        return FG_RED
+        return p["red"]
     if used_pct >= 65:
-        return FG_YELLOW
-    return FG_CYAN
+        return p["yellow"]
+    return p["cyan"]
 
 
-def quota_color(left_pct: float) -> str:
+def quota_color(left_pct: float, p: dict[str, str]) -> str:
     if left_pct <= 15:
-        return FG_RED
+        return p["red"]
     if left_pct <= 35:
-        return FG_YELLOW
-    return FG_GREEN
+        return p["yellow"]
+    return p["green"]
 
 
-def render_bar(used_pct: float, width: int = 20) -> str:
+def state_visual(data: dict, p: dict[str, str]) -> tuple[str, str]:
+    state = (data.get("agent_state") or "idle").lower()
+    state_map = {
+        "idle": (p["green"], "●"),
+        "working": (p["cyan"], "◉"),
+        "tool_use": (p["blue"], "⚙"),
+        "reviewing": (p["yellow"], "◈"),
+        "error": (p["red"], "✖"),
+        "initializing": (p["sub"], "◌"),
+        "authenticating": (p["yellow"], "◌"),
+    }
+    return state_map.get(state, (p["sub"], "●"))
+
+
+def render_bar(
+    used_pct: float,
+    p: dict[str, str],
+    width: int = 20,
+    fill_ch: str = "━",
+    empty_ch: str = "─",
+) -> str:
     clamped = max(0.0, min(100.0, used_pct))
     filled = int(round(width * clamped / 100.0))
     empty = max(0, width - filled)
-    color = usage_color(clamped)
-    return f"{color}{'━' * filled}{FG_MUTED}{'─' * empty}{RESET}"
+    color = usage_color(clamped, p)
+    return f"{color}{fill_ch * filled}{p['muted']}{empty_ch * empty}{RESET}"
 
 
-def render_header(data: dict, width: int) -> str:
-    state = (data.get("agent_state") or "idle").lower()
-    state_map = {
-        "idle": (FG_GREEN, "●"),
-        "working": (FG_CYAN, "◉"),
-        "tool_use": (FG_BLUE, "⚙"),
-        "reviewing": (FG_YELLOW, "◈"),
-        "error": (FG_RED, "✖"),
-        "initializing": (FG_SUB, "◌"),
-        "authenticating": (FG_YELLOW, "◌"),
-    }
-    st_color, st_icon = state_map.get(state, (FG_SUB, "●"))
-
-    model = data.get("model") or {}
-    model_name = model.get("display_name") or model.get("id") or "No model"
-
-    parts = [f"{st_color}{st_icon}{RESET} {BOLD}{FG_TEXT}{model_name}{RESET}"]
-
+def collect_meta_badges(data: dict, width: int, p: dict[str, str]) -> list[tuple[str, str]]:
+    """Return list of (color, label) badges for active telemetry."""
+    badges: list[tuple[str, str]] = []
     cycle_mode = data.get("cycle_mode")
     if cycle_mode:
-        mode_color = FG_PURPLE if cycle_mode == "plan" else FG_BLUE
-        parts.append(f"{mode_color}{cycle_mode}{RESET}")
+        badges.append((p["purple"] if cycle_mode == "plan" else p["blue"], str(cycle_mode)))
 
     sandbox = data.get("sandbox") or {}
     if sandbox.get("enabled"):
-        parts.append(f"{FG_GREEN}sandbox{RESET}")
+        badges.append((p["green"], "sandbox"))
 
     subagents = data.get("subagents") or []
     running_subs = sum(1 for s in subagents if s.get("status") == "running")
     if running_subs:
-        parts.append(f"{FG_CYAN}{running_subs} subagent{'s' if running_subs > 1 else ''}{RESET}")
+        badges.append((p["cyan"], f"{running_subs} subagent{'s' if running_subs > 1 else ''}"))
 
     task_count = data.get("task_count") or 0
     if task_count:
-        parts.append(f"{FG_YELLOW}{task_count} task{'s' if task_count > 1 else ''}{RESET}")
+        badges.append((p["yellow"], f"{task_count} task{'s' if task_count > 1 else ''}"))
 
     pending = data.get("pending_input_count") or 0
     if pending:
-        parts.append(f"{FG_ORANGE}{pending} queued{RESET}")
+        badges.append((p["orange"], f"{pending} queued"))
 
     if data.get("tool_confirmation_pending"):
-        parts.append(f"{FG_YELLOW}confirm{RESET}")
+        badges.append((p["yellow"], "confirm"))
 
     vim = data.get("vim") or {}
     if vim.get("mode"):
-        parts.append(f"{FG_PURPLE}VIM:{vim['mode']}{RESET}")
+        badges.append((p["purple"], f"VIM:{vim['mode']}"))
 
     cost = data.get("cost") or {}
     total_usd = cost.get("total_usd")
     if isinstance(total_usd, (int, float)) and total_usd > 0 and width >= 75:
-        parts.append(f"{FG_SUB}${total_usd:.2f}{RESET}")
+        badges.append((p["sub"], f"${total_usd:.2f}"))
 
-    sep = f"  {FG_MUTED}·{RESET}  "
+    return badges
+
+
+def render_header(data: dict, width: int, p: dict[str, str]) -> str:
+    st_color, st_icon = state_visual(data, p)
+    model = data.get("model") or {}
+    model_name = model.get("display_name") or model.get("id") or "No model"
+
+    parts = [f"{st_color}{st_icon}{RESET} {BOLD}{p['text']}{model_name}{RESET}"]
+    for col, text in collect_meta_badges(data, width, p):
+        parts.append(f"{col}{text}{RESET}")
+
+    sep = f"  {p['muted']}·{RESET}  "
     return sep.join(parts)
 
 
-def render_context(data: dict, width: int) -> str:
+def render_context(data: dict, width: int, p: dict[str, str]) -> str:
     cw = data.get("context_window") or {}
     size = cw.get("context_window_size") or 0
     used_pct = cw.get("used_percentage")
@@ -148,8 +345,8 @@ def render_context(data: dict, width: int) -> str:
         used_pct = 0.0
 
     bar_w = 22 if width >= 90 else (16 if width >= 70 else 10)
-    bar = render_bar(used_pct, bar_w)
-    pct_color = usage_color(used_pct)
+    bar = render_bar(used_pct, p, bar_w)
+    pct_color = usage_color(used_pct, p)
     pct_text = f"{used_pct:.0f}%" if (used_pct >= 10 or used_pct == 0) else f"{used_pct:.1f}%"
     pct_str = f"{pct_color}{BOLD}{pct_text}{RESET}"
 
@@ -158,17 +355,17 @@ def render_context(data: dict, width: int) -> str:
         free_tokens = max(0.0, size - used_tokens)
         if width >= 80:
             detail = (
-                f"{FG_TEXT}{fmt_tokens(used_tokens)}{RESET}"
-                f"{FG_LABEL} / {fmt_tokens(size)}{RESET}"
-                f"  {FG_MUTED}({FG_LABEL}Free {fmt_tokens(free_tokens)}{FG_MUTED}){RESET}"
+                f"{p['text']}{fmt_tokens(used_tokens)}{RESET}"
+                f"{p['label']} / {fmt_tokens(size)}{RESET}"
+                f"  {p['muted']}({p['label']}Free {fmt_tokens(free_tokens)}{p['muted']}){RESET}"
             )
         else:
-            detail = f"{FG_SUB}{fmt_tokens(used_tokens)}/{fmt_tokens(size)}{RESET}"
+            detail = f"{p['sub']}{fmt_tokens(used_tokens)}/{fmt_tokens(size)}{RESET}"
     else:
         total = (cw.get("total_input_tokens") or 0) + (cw.get("total_output_tokens") or 0)
-        detail = f"{FG_SUB}{fmt_tokens(total)} tok{RESET}" if total > 0 else f"{FG_LABEL}ready{RESET}"
+        detail = f"{p['sub']}{fmt_tokens(total)} tok{RESET}" if total > 0 else f"{p['label']}ready{RESET}"
 
-    label = f"{FG_LABEL}Context{RESET}" if width >= 70 else f"{FG_LABEL}Ctx{RESET}"
+    label = f"{p['label']}Context{RESET}" if width >= 70 else f"{p['label']}Ctx{RESET}"
     return f"{label}  {bar}  {pct_str}  {detail}"
 
 
@@ -195,16 +392,15 @@ def short_bucket_label(bucket_id: str, include_family: bool) -> str:
     return period
 
 
-def render_quota(data: dict, width: int) -> str | None:
+def filter_quota_buckets(data: dict) -> list[tuple[str, dict]]:
     quota = data.get("quota")
     if not isinstance(quota, dict) or not quota:
-        return None
+        return []
 
     model = data.get("model") or {}
     model_name = (model.get("display_name") or model.get("id") or "").lower()
     active_is_3p = any(k in model_name for k in ("claude", "gpt", "o1", "o3", "o4"))
 
-    # Show only the active model family's quota (hides noisy 3p buckets on Gemini)
     filtered = []
     for bucket_id, info in quota.items():
         if not isinstance(info, dict) or info.get("disabled"):
@@ -215,7 +411,11 @@ def render_quota(data: dict, width: int) -> str | None:
         if not active_is_3p and fam == "3p":
             continue
         filtered.append((bucket_id, info))
+    return filtered
 
+
+def render_quota(data: dict, width: int, p: dict[str, str]) -> str | None:
+    filtered = filter_quota_buckets(data)
     if not filtered:
         return None
 
@@ -228,49 +428,315 @@ def render_quota(data: dict, width: int) -> str | None:
 
         if isinstance(frac, (int, float)):
             left_pct = max(0.0, min(100.0, frac * 100.0))
-            col = quota_color(left_pct)
+            col = quota_color(left_pct, p)
             ring = quota_ring(frac)
-            reset_part = f" {FG_LABEL}({reset_s}){RESET}" if reset_s and width >= 75 else ""
+            reset_part = f" {p['label']}({reset_s}){RESET}" if reset_s and width >= 75 else ""
             items.append(
-                f"{FG_SUB}{name}{RESET} {col}{BOLD}{left_pct:.0f}%{RESET} {col}{ring}{RESET}{reset_part}"
+                f"{p['sub']}{name}{RESET} {col}{BOLD}{left_pct:.0f}%{RESET} {col}{ring}{RESET}{reset_part}"
             )
         elif amount is not None:
-            reset_part = f" {FG_LABEL}({reset_s}){RESET}" if reset_s and width >= 75 else ""
-            items.append(f"{FG_SUB}{name}{RESET} {FG_GREEN}{BOLD}{amount}{RESET}{reset_part}")
+            reset_part = f" {p['label']}({reset_s}){RESET}" if reset_s and width >= 75 else ""
+            items.append(f"{p['sub']}{name}{RESET} {p['green']}{BOLD}{amount}{RESET}{reset_part}")
 
     if not items:
         return None
 
-    label = f"{FG_LABEL}Quota  {RESET}" if width >= 70 else f"{FG_LABEL}Qta{RESET}"
-    sep = f"  {FG_MUTED}·{RESET}  "
+    label = f"{p['label']}Quota  {RESET}" if width >= 70 else f"{p['label']}Qta{RESET}"
+    sep = f"  {p['muted']}·{RESET}  "
     return f"{label}  {sep.join(items)}"
 
 
+def render_style_tree(data: dict, width: int, p: dict[str, str]) -> str:
+    header_line = render_header(data, width, p)
+    context_line = render_context(data, width, p)
+    quota_line = render_quota(data, width, p)
+
+    if quota_line:
+        lines = [
+            header_line,
+            f"{p['muted']}├{RESET} {context_line}",
+            f"{p['muted']}╰{RESET} {quota_line}",
+        ]
+    else:
+        lines = [
+            header_line,
+            f"{p['muted']}╰{RESET} {context_line}",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def render_style_box(data: dict, width: int, p: dict[str, str]) -> str:
+    """Clean rounded card/box dashboard."""
+    inner_max = max(44, width - 4)
+    header_line = render_header(data, inner_max, p)
+    context_line = render_context(data, inner_max, p)
+    quota_line = render_quota(data, inner_max, p)
+
+    body = [context_line]
+    if quota_line:
+        body.append(quota_line)
+
+    content_w = max([vis_len(header_line) + 2] + [vis_len(row) for row in body])
+    box_w = min(inner_max, content_w + 2)
+
+    top_fill = max(1, box_w - vis_len(header_line) - 3)
+    top = f"{p['muted']}╭─{RESET} {header_line} {p['muted']}{'─' * top_fill}╮{RESET}"
+
+    rows = [top]
+    for row in body:
+        pad = max(0, box_w - vis_len(row) - 1)
+        rows.append(f"{p['muted']}│{RESET} {row}{' ' * pad}{p['muted']}│{RESET}")
+    rows.append(f"{p['muted']}╰{'─' * box_w}╯{RESET}")
+    return "\n".join(rows) + "\n"
+
+
+def render_style_pill(data: dict, width: int, p: dict[str, str]) -> str:
+    """Modern ANSI background chip/HUD style (no Nerd Font needed)."""
+    st_color, st_icon = state_visual(data, p)
+    model = data.get("model") or {}
+    model_name = model.get("display_name") or model.get("id") or "No model"
+
+    row1 = [f"{p['accent_bg']}{st_color} {st_icon} {BOLD}{p['accent_fg']}{model_name} {RESET}"]
+    for col, text in collect_meta_badges(data, width, p):
+        row1.append(f"{p['chip_bg']}{col} {text} {RESET}")
+
+    cw = data.get("context_window") or {}
+    size = cw.get("context_window_size") or 0
+    used_pct = cw.get("used_percentage")
+    if used_pct is None:
+        used_pct = 0.0
+    bar_w = 14 if width >= 90 else 10
+    bar = render_bar(used_pct, p, bar_w, fill_ch="█", empty_ch="░")
+    pct_color = usage_color(used_pct, p)
+    pct_text = f"{used_pct:.0f}%" if (used_pct >= 10 or used_pct == 0) else f"{used_pct:.1f}%"
+
+    ctx_chip = (
+        f"{p['chip_bg']}{p['label']} CTX {bar}{p['chip_bg']} {pct_color}{BOLD}{pct_text} {RESET}"
+    )
+    if size > 0 and width >= 85:
+        used_tokens = size * (used_pct / 100.0)
+        ctx_chip = (
+            f"{p['chip_bg']}{p['label']} CTX {bar}{p['chip_bg']} {pct_color}{BOLD}{pct_text}"
+            f"{RESET}{p['chip_bg']} {p['sub']}{fmt_tokens(used_tokens)}/{fmt_tokens(size)} {RESET}"
+        )
+
+    row2 = [ctx_chip]
+    for bucket_id, info in filter_quota_buckets(data):
+        frac = info.get("remaining_fraction")
+        if isinstance(frac, (int, float)):
+            left_pct = max(0.0, min(100.0, frac * 100.0))
+            col = quota_color(left_pct, p)
+            name = short_bucket_label(bucket_id, include_family=False)
+            reset_s = fmt_duration(info.get("reset_in_seconds"))
+            reset_part = f" {p['label']}{reset_s}" if reset_s and width >= 90 else ""
+            row2.append(
+                f"{p['chip_bg']}{p['sub']} {name} {col}{BOLD}{left_pct:.0f}%{RESET}"
+                f"{p['chip_bg']}{reset_part} {RESET}"
+            )
+
+    return " ".join(row1) + "\n" + " ".join(row2) + "\n"
+
+
+def render_style_retro(data: dict, width: int, p: dict[str, str]) -> str:
+    """Retro terminal / cyberpunk ASCII-block HUD."""
+    st_color, st_icon = state_visual(data, p)
+    model = data.get("model") or {}
+    model_name = model.get("display_name") or model.get("id") or "No model"
+
+    head_parts = [f"{p['cyan']}▸{RESET} {st_color}{st_icon}{RESET} {BOLD}{p['text']}{model_name}{RESET}"]
+    for col, text in collect_meta_badges(data, width, p):
+        head_parts.append(f"{col}{text.upper()}{RESET}")
+    line1 = f" {p['muted']}//{RESET} ".join(head_parts)
+
+    cw = data.get("context_window") or {}
+    size = cw.get("context_window_size") or 0
+    used_pct = cw.get("used_percentage")
+    if used_pct is None:
+        used_pct = 0.0
+    bar_w = 18 if width >= 90 else 12
+    bar = render_bar(used_pct, p, bar_w, fill_ch="█", empty_ch="░")
+    pct_color = usage_color(used_pct, p)
+    pct_text = f"{used_pct:.0f}%" if (used_pct >= 10 or used_pct == 0) else f"{used_pct:.1f}%"
+
+    ctx_detail = ""
+    if size > 0:
+        used_tokens = size * (used_pct / 100.0)
+        free_tokens = max(0.0, size - used_tokens)
+        ctx_detail = f" {p['text']}{fmt_tokens(used_tokens)}{p['label']}/{fmt_tokens(size)} FREE:{fmt_tokens(free_tokens)}{RESET}"
+
+    line2 = f"{p['label']}CTX{RESET} {p['muted']}[{RESET}{bar}{p['muted']}]{RESET} {pct_color}{BOLD}{pct_text}{RESET}{ctx_detail}"
+
+    q_items = []
+    for bucket_id, info in filter_quota_buckets(data):
+        frac = info.get("remaining_fraction")
+        if isinstance(frac, (int, float)):
+            left_pct = max(0.0, min(100.0, frac * 100.0))
+            col = quota_color(left_pct, p)
+            name = short_bucket_label(bucket_id, include_family=False).upper()
+            reset_s = fmt_duration(info.get("reset_in_seconds"))
+            reset_part = f" {p['label']}@{reset_s}{RESET}" if reset_s and width >= 75 else ""
+            q_items.append(f"{p['sub']}{name}:{RESET}{col}{BOLD}{left_pct:.0f}%{RESET}{reset_part}")
+
+    if q_items:
+        line3 = f"{p['label']}QTA{RESET} " + f" {p['muted']}//{RESET} ".join(q_items)
+        return f"{line1}\n{line2}\n{line3}\n"
+    return f"{line1}\n{line2}\n"
+
+
+def render_style_compact(data: dict, width: int, p: dict[str, str]) -> str:
+    """Single-line ultra-minimal status line."""
+    st_color, st_icon = state_visual(data, p)
+    model = data.get("model") or {}
+    model_name = model.get("display_name") or model.get("id") or "No model"
+    parts = [f"{st_color}{st_icon}{RESET} {BOLD}{p['text']}{model_name}{RESET}"]
+
+    cycle_mode = data.get("cycle_mode")
+    if cycle_mode:
+        mode_color = p["purple"] if cycle_mode == "plan" else p["blue"]
+        parts.append(f"{mode_color}{cycle_mode}{RESET}")
+
+    cw = data.get("context_window") or {}
+    size = cw.get("context_window_size") or 0
+    used_pct = cw.get("used_percentage")
+    if used_pct is None:
+        used_pct = 0.0
+    bar = render_bar(used_pct, p, 10 if width >= 90 else 8)
+    pct_color = usage_color(used_pct, p)
+    pct_text = f"{used_pct:.0f}%" if (used_pct >= 10 or used_pct == 0) else f"{used_pct:.1f}%"
+    ctx_part = f"{p['label']}Ctx{RESET} {bar} {pct_color}{BOLD}{pct_text}{RESET}"
+    if size > 0 and width >= 100:
+        used_tokens = size * (used_pct / 100.0)
+        ctx_part += f" {p['label']}({fmt_tokens(used_tokens)}/{fmt_tokens(size)}){RESET}"
+    parts.append(ctx_part)
+
+    for bucket_id, info in filter_quota_buckets(data):
+        frac = info.get("remaining_fraction")
+        if isinstance(frac, (int, float)):
+            left_pct = max(0.0, min(100.0, frac * 100.0))
+            col = quota_color(left_pct, p)
+            name = short_bucket_label(bucket_id, include_family=False)
+            parts.append(f"{p['sub']}{name}{RESET} {col}{BOLD}{left_pct:.0f}%{RESET} {col}{quota_ring(frac)}{RESET}")
+
+    sep = f" {p['muted']}·{RESET} "
+    return sep.join(parts) + "\n"
+
+
+def render(
+    data: dict,
+    theme_name: str | None = None,
+    style_name: str | None = None,
+    compact: bool = False,
+) -> str:
+    _, p = resolve_palette(theme_name)
+    style = resolve_style(style_name, compact)
+    width = data.get("terminal_width") or 100
+
+    if style == "box":
+        return render_style_box(data, width, p)
+    if style == "pill":
+        return render_style_pill(data, width, p)
+    if style == "retro":
+        return render_style_retro(data, width, p)
+    if style == "compact":
+        return render_style_compact(data, width, p)
+    return render_style_tree(data, width, p)
+
+
+def parse_args(argv: list[str]) -> dict[str, object]:
+    opts: dict[str, object] = {
+        "theme": None,
+        "style": None,
+        "compact": os.environ.get("AGY_STATUSLINE_COMPACT", "").strip().lower() in ("1", "true", "yes"),
+        "preview": False,
+        "preview_themes": False,
+        "preview_styles": False,
+        "list_themes": False,
+        "list_styles": False,
+    }
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--theme" and i + 1 < len(argv):
+            opts["theme"] = argv[i + 1]
+            i += 2
+            continue
+        if arg.startswith("--theme="):
+            opts["theme"] = arg.split("=", 1)[1]
+        elif arg == "--style" and i + 1 < len(argv):
+            opts["style"] = argv[i + 1]
+            i += 2
+            continue
+        elif arg.startswith("--style="):
+            opts["style"] = arg.split("=", 1)[1]
+        elif arg == "--compact":
+            opts["compact"] = True
+        elif arg == "--preview":
+            opts["preview"] = True
+        elif arg == "--preview-themes":
+            opts["preview_themes"] = True
+        elif arg == "--preview-styles":
+            opts["preview_styles"] = True
+        elif arg == "--list-themes":
+            opts["list_themes"] = True
+        elif arg == "--list-styles":
+            opts["list_styles"] = True
+        i += 1
+    return opts
+
+
 def main() -> None:
+    opts = parse_args(sys.argv[1:])
+
+    if opts["list_themes"]:
+        sys.stdout.write("\n".join(list(THEMES.keys()) + ["auto"]) + "\n")
+        return
+
+    if opts["list_styles"]:
+        sys.stdout.write("\n".join(STYLES) + "\n")
+        return
+
+    if opts["preview_styles"]:
+        theme = opts["theme"]
+        for style in STYLES:
+            sys.stdout.write(f"\033[1m[style: {style}]\033[0m\n")
+            sys.stdout.write(render(SAMPLE_PAYLOAD, theme_name=theme, style_name=style))  # type: ignore[arg-type]
+            sys.stdout.write("\n")
+        return
+
+    if opts["preview_themes"]:
+        style = opts["style"]
+        compact = bool(opts["compact"])
+        for name in THEMES:
+            sys.stdout.write(f"\033[1m[theme: {name}]\033[0m\n")
+            sys.stdout.write(render(SAMPLE_PAYLOAD, theme_name=name, style_name=style, compact=compact))  # type: ignore[arg-type]
+            sys.stdout.write("\n")
+        return
+
+    if opts["preview"]:
+        sys.stdout.write(
+            render(
+                SAMPLE_PAYLOAD,
+                theme_name=opts["theme"],  # type: ignore[arg-type]
+                style_name=opts["style"],  # type: ignore[arg-type]
+                compact=bool(opts["compact"]),
+            )
+        )
+        return
+
     try:
         raw = sys.stdin.read()
         data = json.loads(raw) if raw.strip() else {}
     except Exception:
         return
 
-    width = data.get("terminal_width") or 100
-    header_line = render_header(data, width)
-    context_line = render_context(data, width)
-    quota_line = render_quota(data, width)
-
-    if quota_line:
-        lines = [
-            header_line,
-            f"{FG_MUTED}├{RESET} {context_line}",
-            f"{FG_MUTED}╰{RESET} {quota_line}",
-        ]
-    else:
-        lines = [
-            header_line,
-            f"{FG_MUTED}╰{RESET} {context_line}",
-        ]
-
-    sys.stdout.write("\n".join(lines) + "\n")
+    sys.stdout.write(
+        render(
+            data,
+            theme_name=opts["theme"],  # type: ignore[arg-type]
+            style_name=opts["style"],  # type: ignore[arg-type]
+            compact=bool(opts["compact"]),
+        )
+    )
 
 
 if __name__ == "__main__":
