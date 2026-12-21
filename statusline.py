@@ -158,10 +158,10 @@ SAMPLE_PAYLOAD = {
         "context_window_size": 1048576,
         "used_percentage": 18.4,
         "current_usage": {
-            "input_tokens": 63382,
+            "input_tokens": 144703,
             "output_tokens": 346,
             "cache_creation_input_tokens": 0,
-            "cache_read_input_tokens": 20857,
+            "cache_read_input_tokens": 48234,
         },
     },
     "quota": {
@@ -353,13 +353,65 @@ def compute_cache_hit_pct(data: dict) -> float | None:
     return max(0.0, min(100.0, (float(cache_read) / denom) * 100.0))
 
 
-def compute_used_tokens(data: dict) -> float:
+def _to_number(value: object) -> float:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return 0.0
+
+
+def compute_current_usage_tokens(data: dict) -> float | None:
     cw = data.get("context_window") or {}
-    size = cw.get("context_window_size") or 0
-    used_pct = cw.get("used_percentage")
-    if size > 0 and isinstance(used_pct, (int, float)):
-        return float(size) * (float(used_pct) / 100.0)
-    return float((cw.get("total_input_tokens") or 0) + (cw.get("total_output_tokens") or 0))
+    usage = cw.get("current_usage")
+    if not isinstance(usage, dict):
+        return None
+    total = (
+        _to_number(usage.get("input_tokens"))
+        + _to_number(usage.get("cache_read_input_tokens"))
+        + _to_number(usage.get("cache_creation_input_tokens"))
+    )
+    return total if total > 0 else None
+
+
+def compute_context_metrics(data: dict) -> tuple[float, int, float]:
+    """Return (used_tokens, context_window_size, used_pct) from live context usage.
+
+    Prefers ``context_window.current_usage`` (input + cache_read + cache_creation)
+    over ``used_percentage * context_window_size`` because Antigravity CLI's
+    ``used_percentage`` can reflect the auto-compaction ceiling or cumulative
+    totals rather than live context occupancy against ``context_window_size``.
+    """
+    cw = data.get("context_window") or {}
+    size = int(_to_number(cw.get("context_window_size")))
+    raw_pct = cw.get("used_percentage")
+    live_tokens = compute_current_usage_tokens(data)
+
+    if live_tokens is not None:
+        used_tokens = live_tokens
+        if size > 0:
+            used_pct = max(0.0, min(100.0, (used_tokens / float(size)) * 100.0))
+        elif isinstance(raw_pct, (int, float)) and not isinstance(raw_pct, bool):
+            used_pct = max(0.0, min(100.0, float(raw_pct)))
+        else:
+            used_pct = 0.0
+        return used_tokens, size, used_pct
+
+    used_pct = (
+        max(0.0, min(100.0, float(raw_pct)))
+        if isinstance(raw_pct, (int, float)) and not isinstance(raw_pct, bool)
+        else 0.0
+    )
+    if size > 0:
+        used_tokens = float(size) * (used_pct / 100.0)
+    else:
+        used_tokens = _to_number(cw.get("total_input_tokens")) + _to_number(
+            cw.get("total_output_tokens")
+        )
+    return used_tokens, size, used_pct
+
+
+def compute_used_tokens(data: dict) -> float:
+    used_tokens, _, _ = compute_context_metrics(data)
+    return used_tokens
 
 
 def compute_warn_badge(
@@ -549,11 +601,7 @@ def render_context(
     warn_tokens: int = DEFAULT_WARN_TOKENS,
 ) -> str:
     active = DEFAULT_WIDGETS if widgets is None else widgets
-    cw = data.get("context_window") or {}
-    size = cw.get("context_window_size") or 0
-    used_pct = cw.get("used_percentage")
-    if used_pct is None:
-        used_pct = 0.0
+    used_tokens, size, used_pct = compute_context_metrics(data)
 
     bar_w = 20 if width >= 90 else (14 if width >= 70 else 10)
     bar = render_bar(used_pct, p, bar_w)
@@ -564,7 +612,6 @@ def render_context(
     warn_badge = compute_warn_badge(data, warn_tokens, active, p)
 
     if size > 0:
-        used_tokens = size * (used_pct / 100.0)
         free_tokens = max(0.0, size - used_tokens)
         if width >= 80 and not warn_badge:
             detail = (
@@ -575,8 +622,7 @@ def render_context(
         else:
             detail = f"{p['text']}{fmt_tokens(used_tokens)}{RESET}{p['label']} / {fmt_tokens(size)}{RESET}"
     else:
-        total = (cw.get("total_input_tokens") or 0) + (cw.get("total_output_tokens") or 0)
-        detail = f"{p['sub']}{fmt_tokens(total)} tok{RESET}" if total > 0 else f"{p['label']}ready{RESET}"
+        detail = f"{p['sub']}{fmt_tokens(used_tokens)} tok{RESET}" if used_tokens > 0 else f"{p['label']}ready{RESET}"
 
     extras: list[str] = []
     if warn_badge:
@@ -745,11 +791,7 @@ def render_style_retro(
         head_parts.append(f"{col}{text.upper()}{RESET}")
     line1 = f" {p['muted']}//{RESET} ".join(head_parts)
 
-    cw = data.get("context_window") or {}
-    size = cw.get("context_window_size") or 0
-    used_pct = cw.get("used_percentage")
-    if used_pct is None:
-        used_pct = 0.0
+    used_tokens, size, used_pct = compute_context_metrics(data)
     bar_w = 18 if width >= 90 else 12
     bar = render_bar(used_pct, p, bar_w, fill_ch="█", empty_ch="░")
     pct_color = usage_color(used_pct, p)
@@ -759,7 +801,6 @@ def render_style_retro(
 
     ctx_detail = ""
     if size > 0:
-        used_tokens = size * (used_pct / 100.0)
         free_tokens = max(0.0, size - used_tokens)
         if warn_badge:
             ctx_detail = f" {p['text']}{fmt_tokens(used_tokens)}{p['label']}/{fmt_tokens(size)}{RESET}"
@@ -823,17 +864,12 @@ def render_style_compact(
         if proj_git:
             parts.append(f"{p['sub']}{proj_git}{RESET}")
 
-    cw = data.get("context_window") or {}
-    size = cw.get("context_window_size") or 0
-    used_pct = cw.get("used_percentage")
-    if used_pct is None:
-        used_pct = 0.0
+    used_tokens, size, used_pct = compute_context_metrics(data)
     bar = render_bar(used_pct, p, 10 if width >= 90 else 8)
     pct_color = usage_color(used_pct, p)
     pct_text = f"{used_pct:.0f}%" if (used_pct >= 10 or used_pct == 0) else f"{used_pct:.1f}%"
     ctx_part = f"{p['label']}Ctx{RESET} {bar} {pct_color}{BOLD}{pct_text}{RESET}"
     if size > 0 and width >= 100:
-        used_tokens = size * (used_pct / 100.0)
         ctx_part += f" {p['label']}({fmt_tokens(used_tokens)}/{fmt_tokens(size)}){RESET}"
     warn_badge = compute_warn_badge(data, warn_tokens, widgets, p)
     if warn_badge:

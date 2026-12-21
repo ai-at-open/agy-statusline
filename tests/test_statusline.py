@@ -131,6 +131,72 @@ class StatuslineRenderTests(unittest.TestCase):
         }
         self.assertIn("⚠ >200K", statusline.ANSI_RE.sub("", statusline.render(payload_flag)))
 
+    def test_live_current_usage_overrides_inflated_used_percentage(self) -> None:
+        """Antigravity CLI's used_percentage can be scaled to auto-compaction ceiling
+        or cumulative totals; statusline must derive live tokens and % from current_usage."""
+        payload = {
+            "model": {"display_name": "Gemini 4 Neon (High)"},
+            "context_window": {
+                "context_window_size": 1_048_576,
+                "used_percentage": 12.0,
+                "current_usage": {
+                    "input_tokens": 4_315,
+                    "output_tokens": 4_345,
+                    "cache_creation_input_tokens": 0,
+                    "cache_read_input_tokens": 53_216,
+                },
+            },
+            "terminal_width": 110,
+        }
+        used_tokens, size, used_pct = statusline.compute_context_metrics(payload)
+        self.assertEqual(used_tokens, 57_531.0)
+        self.assertEqual(size, 1_048_576)
+        self.assertAlmostEqual(used_pct, (57_531 / 1_048_576) * 100.0, places=3)
+
+        for style in statusline.STYLES:
+            with self.subTest(style=style):
+                plain = statusline.ANSI_RE.sub(
+                    "", statusline.render(payload, style_name=style, warn_tokens="100k")
+                )
+                self.assertIn("57.5K", plain)
+                self.assertIn("5.5%", plain)
+                self.assertNotIn("126K", plain)
+                self.assertNotIn("⚠ >100K", plain)
+
+    def test_current_usage_includes_cache_creation_tokens(self) -> None:
+        payload = {
+            "model": {"display_name": "Gemini 4 Neon"},
+            "context_window": {
+                "context_window_size": 1_000_000,
+                "used_percentage": 40.0,
+                "current_usage": {
+                    "input_tokens": 10_000,
+                    "cache_read_input_tokens": 20_000,
+                    "cache_creation_input_tokens": 5_000,
+                },
+            },
+        }
+        used_tokens, _, used_pct = statusline.compute_context_metrics(payload)
+        self.assertEqual(used_tokens, 35_000.0)
+        self.assertAlmostEqual(used_pct, 3.5, places=3)
+
+    def test_fallback_to_used_percentage_when_current_usage_absent_or_zero(self) -> None:
+        payload_empty_usage = {
+            "model": {"display_name": "Gemini 4 Neon"},
+            "context_window": {
+                "context_window_size": 1_000_000,
+                "used_percentage": 25.0,
+                "current_usage": {
+                    "input_tokens": 0,
+                    "cache_read_input_tokens": 0,
+                    "cache_creation_input_tokens": 0,
+                },
+            },
+        }
+        used_tokens, _, used_pct = statusline.compute_context_metrics(payload_empty_usage)
+        self.assertEqual(used_tokens, 250_000.0)
+        self.assertEqual(used_pct, 25.0)
+
     def test_cache_hit_rate_and_hide(self) -> None:
         plain = statusline.ANSI_RE.sub("", statusline.render(statusline.SAMPLE_PAYLOAD))
         self.assertIn("cache 25%", plain)
